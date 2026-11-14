@@ -23,6 +23,15 @@ type ConfigureAlertRequest struct {
 	EventType  string  `json:"event_type"`
 }
 
+// UpdateAlertRuleRequest is the PUT /alerts/{id} body.
+// In TypeScript: interface UpdateAlertRuleRequest { geofence_id: string; vehicle_id: string | null; event_type: AlertEventType; status?: EntityStatus; }
+type UpdateAlertRuleRequest struct {
+	GeofenceID string  `json:"geofence_id"`
+	VehicleID  *string `json:"vehicle_id"` // nil represents "All Vehicles" (global rule)
+	EventType  string  `json:"event_type"`
+	Status     string  `json:"status"`
+}
+
 // AlertRule is the API representation of a configured alert rule.
 type AlertRule struct {
 	AlertID       string  `json:"alert_id"`
@@ -33,6 +42,21 @@ type AlertRule struct {
 	EventType     string  `json:"event_type"`
 	Status        string  `json:"status"`
 	CreatedAt     string  `json:"created_at"`
+}
+
+// UpdatedAlertRule represents the returned alert rule structure from PUT /alerts/{id},
+// containing joined geofence category and vehicle details.
+type UpdatedAlertRule struct {
+	ID               string  `json:"id"`
+	UserID           string  `json:"user_id"`
+	GeofenceID       string  `json:"geofence_id"`
+	GeofenceName     string  `json:"geofence_name"`
+	GeofenceCategory string  `json:"geofence_category"`
+	VehicleID        *string `json:"vehicle_id"`
+	VehicleNumber    *string `json:"vehicle_number"`
+	EventType        string  `json:"event_type"`
+	Status           string  `json:"status"`
+	CreatedAt        string  `json:"created_at"`
 }
 
 // ViolationFilters are the optional GET /violations/history query filters.
@@ -238,4 +262,124 @@ func GetViolationsHistory(ctx context.Context, pool *pgxpool.Pool, userID string
 		violations = append(violations, vi)
 	}
 	return violations, total, rows.Err()
+}
+
+// UpdateAlertRule updates an existing alert rule and returns the enriched rule joined with
+// geofence and vehicle metadata.
+//
+// Node.js comparison:
+//
+//	const res = await pool.query(
+//	  `WITH updated AS (...) SELECT ... FROM updated JOIN geofences ... LEFT JOIN vehicles ...`,
+//	  [geofenceId, vehicleId, eventType, status, alertId, userId]
+//	);
+//	if (res.rows.length === 0) throw new NotFoundError();
+func UpdateAlertRule(ctx context.Context, pool *pgxpool.Pool, userID string, alertID string, req UpdateAlertRuleRequest) (*UpdatedAlertRule, error) {
+	req.GeofenceID = strings.TrimSpace(req.GeofenceID)
+	req.EventType = strings.TrimSpace(req.EventType)
+	req.Status = strings.TrimSpace(req.Status)
+
+	if req.GeofenceID == "" {
+		return nil, newValidationError("geofence_id is required")
+	}
+	if !ValidAlertEventTypes[req.EventType] {
+		return nil, newValidationError("event_type must be one of: entry, exit, both")
+	}
+	if req.Status == "" {
+		req.Status = "active"
+	}
+	if !ValidEntityStatuses[req.Status] {
+		return nil, newValidationError("status must be one of: active, inactive")
+	}
+
+	if req.VehicleID != nil {
+		trimmed := strings.TrimSpace(*req.VehicleID)
+		if trimmed == "" {
+			req.VehicleID = nil // null / nil represents a Global Rule ("All Vehicles")
+		} else {
+			req.VehicleID = &trimmed
+		}
+	}
+
+	// Verify target geofence exists and belongs to the authenticated user
+	var geofenceName string
+	err := pool.QueryRow(ctx,
+		`SELECT name FROM geofences WHERE id = $1 AND user_id = $2`,
+		req.GeofenceID, userID,
+	).Scan(&geofenceName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("%w: geofence %q", ErrNotFound, req.GeofenceID)
+	} else if err != nil {
+		return nil, fmt.Errorf("lookup geofence: %w", err)
+	}
+
+	// If vehicle_id is provided, verify it exists and belongs to the user
+	if req.VehicleID != nil {
+		var vehicleNumber string
+		err := pool.QueryRow(ctx,
+			`SELECT vehicle_number FROM vehicles WHERE id = $1 AND user_id = $2`,
+			*req.VehicleID, userID,
+		).Scan(&vehicleNumber)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: vehicle %q", ErrNotFound, *req.VehicleID)
+		} else if err != nil {
+			return nil, fmt.Errorf("lookup vehicle: %w", err)
+		}
+	}
+
+	// Execute CTE update and join in a single round trip to Neon DB
+	query := `
+		WITH updated AS (
+			UPDATE alert_rules
+			SET geofence_id = $1,
+			    vehicle_id = $2,
+			    event_type = $3,
+			    status = $4
+			WHERE id = $5 AND user_id = $6
+			RETURNING id, user_id, geofence_id, vehicle_id, event_type, status, created_at
+		)
+		SELECT u.id, u.user_id, u.geofence_id, g.name AS geofence_name, g.category AS geofence_category,
+		       u.vehicle_id, v.vehicle_number, u.event_type, u.status, u.created_at
+		FROM updated u
+		JOIN geofences g ON g.id = u.geofence_id
+		LEFT JOIN vehicles v ON v.id = u.vehicle_id`
+
+	rule := &UpdatedAlertRule{}
+	var createdAt time.Time
+
+	err = pool.QueryRow(ctx, query,
+		req.GeofenceID, req.VehicleID, req.EventType, req.Status, alertID, userID,
+	).Scan(
+		&rule.ID, &rule.UserID, &rule.GeofenceID, &rule.GeofenceName, &rule.GeofenceCategory,
+		&rule.VehicleID, &rule.VehicleNumber, &rule.EventType, &rule.Status, &createdAt,
+	)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: alert rule %q", ErrNotFound, alertID)
+		}
+		if isUniqueViolation(err) {
+			return nil, fmt.Errorf("%w: an identical alert rule already exists", ErrConflict)
+		}
+		return nil, fmt.Errorf("update alert rule: %w", err)
+	}
+
+	rule.CreatedAt = formatTime(createdAt)
+	return rule, nil
+}
+
+// DeleteAlertRule removes an alert rule scoped by id and user_id.
+// Node.js comparison:
+//
+//	const res = await pool.query('DELETE FROM alert_rules WHERE id = $1 AND user_id = $2', [id, userId]);
+//	if (res.rowCount === 0) throw new NotFoundError();
+func DeleteAlertRule(ctx context.Context, pool *pgxpool.Pool, userID string, alertID string) error {
+	cmdTag, err := pool.Exec(ctx, `DELETE FROM alert_rules WHERE id = $1 AND user_id = $2`, alertID, userID)
+	if err != nil {
+		return fmt.Errorf("delete alert rule: %w", err)
+	}
+	if cmdTag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: alert rule %q", ErrNotFound, alertID)
+	}
+	return nil
 }
