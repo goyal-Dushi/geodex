@@ -1,0 +1,37 @@
+1. How would the map know that the user is trying to interact with it in cursor mode to perform some action? We need to distinguish between the actions we are trying to support on the map. This is specifically for three kinds of interactive map cursor modes:
+*  Simulate
+*  Draw geofence
+*  Manual transport
+
+2. In the live telemetry doc, I didn't understand the point where we are having alerts with vertical camera focus. It needs to be more elaborated and linked to screen component to clearly define its working. 
+
+3. need more clarity on route interpolation, what it is, what exactly its doing. 
+
+4. how can one minimize the Route Simulation overlay (SimulationStudioPanel) or will it always remain open ? Same goes for - LiveTelemetryDock component. Also, will this LiveTelemetryDock only list the latest 5 alerts or complete list of alerts ? My preference is that it should display the latest five alerts regarding the vehicles. Upon clicking any one of those alerts, the user should be taken to the alert screen, where they can view the details about it. This would be a good way to keep the alerts in the peripheral view while the user interacts with the map.
+
+
+Page 2: Geofences and Safety Zones, ie , Geofences and Blockers Manager
+https://stitch.google.com/projects/8108434339096800573?node-id=32fc734ee9e2471ab43acb1842b229dd
+
+1. In the geo fences table component, we have multiple columns, including the Actions column, which has Edit, View, and Delete actions.
+I believe that when we click Edit, it directly opens this particular zone or geo fence for editing on the same page. When we click View, I'm not sure how exactly these two actions are related and work together. View would show the geo fence on the map on the right-hand side, which is okay, and Delete should remove the geo fence.
+I think there needs to be a bit more clarity here.
+
+2. Not able to see `Add a Rule` on the stitch UI, it needs to be configured correctly.
+
+3. There is a component in the UI's path blocker that automatically routes approaching fleet vehicles away from the restricted area. Not sure how it will work in the code logic.
+
+4. When editing a particular geofence and defining its boundary coordinates, I'm not sure how the user will be able to do that. Will the user click on the map to define those coordinates, or how will that work? There is one more option in the UI: "Add point." I believe the user has to manually click again and again to add the points.
+
+Page 3: Vehicle Fleet and Route configuration
+https://stitch.google.com/projects/8108434339096800573?node-id=68b425e18c034d77a76815f6534a7323
+
+1. As for the UI being shared, there is no dialog for vehicle registration. 
+
+Page 4 : Alert Configuration rules 
+https://stitch.google.com/projects/8108434339096800573?node-id=eba04189ac0449a8be74cca4af95f7fb
+
+1. In the Vehicles scope tab, where we are trying to create the new alert, we have the All Vehicles tab and a specific group tab. The specific group tab is supposed to select a particular vehicle ID, but the label is not very clear about it. Instead of having it as a tab, it should be a dropdown. If by “Specific Group” we mean a particular group of vehicles in which multiple trucks are grouped into one group (that is, a truck), then that should be clearly stated or else , for beginner logic, simplified to only one particular vehicle selection. 
+
+Page 5: Violations and Event History
+https://stitch.google.com/projects/8108434339096800573?node-id=1c97b878ebda4ac2896c89d7d3995bbc

@@ -1,0 +1,17 @@
+FROM golang:1.26-alpine
+
+WORKDIR /app
+
+# Install git, SSL certificates (mandatory for Neon TLS), timezone data, and Air
+RUN apk --no-cache add git ca-certificates tzdata \
+    && go install github.com/air-verse/air@latest
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+EXPOSE 8080
+
+# Start Air directly; Go's pgxpool handles Neon TLS & wake-up natively
+CMD ["air", "-c", ".air.toml"]

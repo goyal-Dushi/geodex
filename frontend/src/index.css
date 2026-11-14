@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* DESIGN.md Foundation & Surfaces */
+  --color-canvas-base: #090D16;
+  --color-bg-primary: #090D16;
+  --color-surface-card: #111827;
+  --color-surface-stroke: #1F2937;
+  --color-surface: #0c1322;
+  --color-surface-dim: #0c1322;
+  --color-surface-bright: #323949;
+  --color-surface-container-lowest: #070e1d;
+  --color-surface-container-low: #141b2b;
+  --color-surface-subtle: #141b2b;
+  --color-surface-container: #191f2f;
+  --color-surface-container-high: #232a3a;
+  --color-surface-hover: #232a3a;
+  --color-surface-container-highest: #2e3545;
+  --color-surface-variant: #2e3545;
+  --color-accent-lavender: #c0c1ff;
+  --color-accent-emerald: #4edea3;
+
+  /* Typography & Content */
+  --color-on-surface: #dce2f7;
+  --color-on-surface-variant: #c7c4d7;
+  --color-text-primary: #F9FAFB;
+  --color-text-secondary: #9CA3AF;
+  --color-text-muted: #6B7280;
+  --color-outline: #908fa0;
+  --color-outline-variant: #464554;
+
+  /* Brand & Semantic Accents */
+  --color-primary: #c0c1ff;
+  --color-on-primary: #1000a9;
+  --color-primary-container: #8083ff;
+  --color-on-primary-container: #0d0096;
+  --color-primary-accent: #6366F1;
+  --color-inverse-primary: #494bd6;
+
+  --color-secondary: #adc6ff;
+  --color-on-secondary: #002e6a;
+  --color-secondary-container: #0566d9;
+  --color-on-secondary-container: #e6ecff;
+
+  --color-tertiary: #4edea3;
+  --color-on-tertiary: #003824;
+  --color-tertiary-container: #00885d;
+
+  --color-error: #ffb4ab;
+  --color-on-error: #690005;
+  --color-error-container: #93000a;
+  --color-on-error-container: #ffdad6;
+
+  /* Semantic Geofence Palette */
+  --color-zone-restricted: #EF4444;
+  --color-zone-delivery: #3B82F6;
+  --color-zone-toll: #F59E0B;
+  --color-zone-customer: #10B981;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    overscroll-behavior: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #6366F1;
+    outline-offset: 2px;
+  }
+}
+
+/* Native <dialog> top-layer scroll containment and backdrop styling */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(7, 14, 29, 0.75);
+  backdrop-filter: blur(4px);
+}
+
+/* Visually hidden accessibility utility */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Leaflet dark UI overrides */
+.leaflet-container {
+  background: #090D16;
+  font-family: var(--font-sans);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: rgba(17, 24, 39, 0.94);
+  color: #dce2f7;
+  border: 1px solid #1F2937;
+  backdrop-filter: blur(12px);
+}
+
+.leaflet-popup-close-button {
+  color: #9CA3AF !important;
+}

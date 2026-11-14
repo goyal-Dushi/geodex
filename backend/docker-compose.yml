@@ -1,0 +1,28 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: geofencing-backend
+    restart: unless-stopped
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    env_file:
+      - .env
+    environment:
+      PORT: ${PORT:-8080}
+      DATABASE_URL: ${DATABASE_URL}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      # Mount current backend directory for instant Air live reload
+      - .:/app
+      # Keep Air's compiled binary inside the container only
+      - /app/tmp
+      # Cache Go modules across container restarts
+      - go_mod_cache:/go/pkg/mod
+
+volumes:
+  go_mod_cache:

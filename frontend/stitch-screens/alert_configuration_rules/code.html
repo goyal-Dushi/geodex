@@ -1,0 +1,499 @@
+<!DOCTYPE html><html class="dark" lang="en"><head>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<meta content="web_dashboard" name="shell-type">
+<link href="https://fonts.googleapis.com" rel="preconnect">
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+<!-- Requested Font: Roboto for ALL textual data -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+<style>
+    @layer base {
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: 'Roboto', sans-serif !important;
+      }
+      * {
+        font-family: 'Roboto', sans-serif;
+      }
+      body {
+        overscroll-behavior: none;
+      }
+    }
+    ::-webkit-scrollbar {
+      display: none;
+    }
+  </style>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Roboto', 'sans-serif'],
+          },
+          colors: {
+            "surface-container-lowest": "#070e1d",
+            "surface-dim": "#0c1322",
+            "surface": "#0c1322",
+            "surface-container-low": "#111827",
+            "surface-container": "#172033",
+            "surface-container-high": "#1f293d",
+            "surface-container-highest": "#28344e",
+            "primary": "#818cf8",
+            "primary-container": "#4f46e5",
+            "on-primary": "#ffffff",
+            "secondary": "#93c5fd",
+            "tertiary": "#34d399",
+            "on-surface": "#f1f5f9",
+            "on-surface-variant": "#94a3b8",
+            "outline": "#64748b",
+            "outline-variant": "#334155",
+            "error": "#f87171",
+            "error-container": "#7f1d1d"
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-[#090D16] text-on-surface antialiased font-sans">
+<!-- Left Sidebar -->
+<aside class="fixed left-0 top-0 h-full w-64 bg-[#0c1322] border-r border-slate-800/80 flex flex-col z-50">
+<!-- Brand / Title -->
+<div class="h-16 px-6 flex items-center gap-3 border-b border-slate-800/60">
+<div class="w-9 h-9 rounded-lg bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">radar</span>
+</div>
+<div class="flex flex-col">
+<span class="font-bold text-sm tracking-wide text-white">GEODEX</span>
+<span class="text-xs text-slate-400">Geofence Intelligence</span>
+</div>
+</div>
+<!-- Quick Status Badge -->
+<div class="px-5 py-3">
+<div class="flex items-center justify-between px-3 py-2 bg-slate-900/70 border border-slate-800/60 rounded-lg">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+<span class="text-xs text-slate-300 font-medium">All Systems Live</span>
+</div>
+<span class="text-xs text-emerald-400 font-medium">Connected</span>
+</div>
+</div>
+<!-- Navigation -->
+<nav class="flex-1 px-4 py-2 space-y-1">
+<a class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[19px]">dashboard</span>
+<span>Command Center</span>
+</div>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[19px]">shield</span>
+<span>Geofences &amp; Zones</span>
+</div>
+<span class="px-2 py-0.5 rounded text-xs bg-slate-800 text-slate-300 font-medium">42</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[19px]">local_shipping</span>
+<span>Vehicle Fleet</span>
+</div>
+<span class="px-2 py-0.5 rounded text-xs bg-indigo-950/60 text-indigo-300 font-medium">18 Active</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold bg-indigo-600/15 text-indigo-400 border border-indigo-500/20" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[19px]">bolt</span>
+<span>Alert Rules</span>
+</div>
+<span class="px-1.5 py-0.5 rounded text-xs bg-indigo-500/20 text-indigo-300">4 Active</span>
+</a>
+<a class="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors" href="#">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[19px]">history</span>
+<span>Violation History</span>
+</div>
+</a>
+</nav>
+<!-- User Profile Footer -->
+<div class="p-4 border-t border-slate-800/60">
+<div class="p-3 rounded-lg bg-slate-900/80 border border-slate-800/80 flex items-center justify-between">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-medium text-xs">
+            OP
+          </div>
+<div class="flex flex-col min-w-0">
+<span class="text-xs font-medium text-slate-200 truncate">operator@fleetintel.io</span>
+<span class="text-[11px] text-slate-400">Fleet Supervisor</span>
+</div>
+</div>
+<button class="text-slate-400 hover:text-white transition-colors" title="Sign out">
+<span class="material-symbols-outlined text-[18px]">logout</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Main Content Layout -->
+<div class="pl-64 min-h-screen flex flex-col">
+<!-- Top Navigation Bar -->
+<header class="h-16 border-b border-slate-800/80 bg-[#0c1322]/90 backdrop-blur-md sticky top-0 z-40 px-8 flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="text-slate-400 text-sm">GEODEX</span>
+<span class="text-slate-600">/</span>
+<span class="text-slate-200 text-sm font-medium">Alert Rules &amp; Notifications</span>
+</div>
+<div class="flex items-center gap-4">
+<div class="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          Live Monitoring Active
+        </div>
+<button class="relative w-9 h-9 rounded-lg bg-slate-800/70 hover:bg-slate-700/70 border border-slate-700/50 flex items-center justify-center text-slate-300 transition-colors">
+<span class="material-symbols-outlined text-[19px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500"></span>
+</button>
+</div>
+</header>
+<!-- Main Workspace -->
+<main class="flex-1 p-8 max-w-7xl w-full mx-auto space-y-8">
+<!-- Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h1 class="text-2xl font-bold text-white tracking-tight">Geofence Alert Rules</h1>
+<p class="text-sm text-slate-400 mt-1">Configure automated perimeter checks and instant dispatch alerts for your active fleet.</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="h-9 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition-colors flex items-center gap-2 border border-slate-700/60" type="button">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+<span>Test Simulator</span>
+</button>
+</div>
+</div>
+<!-- Card: 3-Step Rule Builder -->
+<section class="bg-[#111827] border border-slate-800/90 rounded-2xl p-6 sm:p-7 shadow-lg">
+<div class="flex items-center justify-between pb-6 border-b border-slate-800/80 mb-6">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center">
+<span class="material-symbols-outlined text-[22px]">add_alert</span>
+</div>
+<div>
+<h2 class="text-base font-semibold text-white">Create New Alert Rule</h2>
+<p class="text-xs text-slate-400 mt-0.5">Define trigger conditions and notification methods for perimeter events</p>
+</div>
+</div>
+<span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300 font-medium">Step-by-step Setup</span>
+</div>
+<!-- 3-Step Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-7">
+<!-- Step 1: Area / Zone -->
+<div class="bg-slate-900/60 border border-slate-800/70 rounded-xl p-5 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-2.5 mb-4">
+<span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center">1</span>
+<span class="text-sm font-semibold text-slate-200">Select Area / Zone</span>
+</div>
+<label class="block text-xs text-slate-400 mb-2">Target Geofence</label>
+<div class="relative">
+<select class="w-full h-10 bg-slate-950 border border-slate-700/80 text-slate-200 text-sm px-3 rounded-lg appearance-none cursor-pointer focus:outline-none focus:border-indigo-500 pr-8">
+<option selected="" value="airspace_red">Restricted Airspace Zone</option>
+<option value="downtown_core">Downtown Express Corridor</option>
+<option value="port_terminal">Port Seattle Marine Dock</option>
+<option value="highway_90">I-90 Floating Bridge Tollway</option>
+</select>
+<span class="material-symbols-outlined absolute right-2.5 top-2.5 pointer-events-none text-slate-400 text-[18px]">expand_more</span>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-800/70 text-xs text-slate-400 flex items-center justify-between">
+<span>Boundary Type:</span>
+<span class="text-slate-300 font-medium">Restricted Area (4.8 km²)</span>
+</div>
+</div>
+<!-- Step 2: Vehicle Scope -->
+<div class="bg-slate-900/60 border border-slate-800/70 rounded-xl p-5 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-2.5 mb-4">
+<span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center">2</span>
+<span class="text-sm font-semibold text-slate-200">Vehicle Scope</span>
+</div>
+<label class="block text-xs text-slate-400 mb-2">Applies to</label>
+<div class="grid grid-cols-2 bg-slate-950 p-1 rounded-lg border border-slate-800/80 mb-3">
+<button class="py-1.5 px-3 rounded text-xs font-medium bg-indigo-600 text-white text-center transition-colors" type="button">All Vehicles</button>
+<button class="py-1.5 px-3 rounded text-xs font-medium text-slate-400 hover:text-slate-200 text-center transition-colors" type="button">Specific Group</button>
+</div>
+<div class="space-y-2">
+<label class="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer">
+<input checked="" class="w-4 h-4 rounded bg-slate-950 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" type="checkbox">
+<span>Exclude emergency &amp; safety units</span>
+</label>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-800/70 text-xs text-slate-400 flex items-center justify-between">
+<span>Coverage:</span>
+<span class="text-indigo-300 font-medium">42 Connected Vehicles</span>
+</div>
+</div>
+<!-- Step 3: Trigger Condition -->
+<div class="bg-slate-900/60 border border-slate-800/70 rounded-xl p-5 flex flex-col justify-between">
+<div>
+<div class="flex items-center gap-2.5 mb-4">
+<span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center">3</span>
+<span class="text-sm font-semibold text-slate-200">Trigger Event</span>
+</div>
+<label class="block text-xs text-slate-400 mb-2">Condition</label>
+<div class="space-y-2">
+<label class="flex items-center justify-between p-2.5 rounded-lg bg-indigo-950/30 border border-indigo-500/40 text-xs text-slate-200 cursor-pointer">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-rose-400 text-[18px]">login</span>
+<div>
+<span class="font-medium block text-white">Entry Incursion</span>
+<span class="text-[11px] text-slate-400">Triggers on entering area</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+</label>
+<label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-400 hover:border-slate-700 cursor-pointer">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-slate-400 text-[18px]">logout</span>
+<div>
+<span class="font-medium text-slate-300 block">Exit Departure</span>
+<span class="text-[11px] text-slate-400">Triggers when leaving area</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full border border-slate-600"></span>
+</label>
+</div>
+</div>
+<div class="mt-4 pt-3 border-t border-slate-800/70 text-xs text-slate-400 flex items-center justify-between">
+<span>Sensitivity:</span>
+<span class="text-slate-300 font-medium">Instant Detection</span>
+</div>
+</div>
+</div>
+<!-- Notification Channels -->
+
+<!-- Footer Actions -->
+<div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+<div class="flex items-center gap-2 text-xs text-slate-400">
+<span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+<span>All rule validations passed</span>
+</div>
+<div class="flex items-center gap-3 w-full sm:w-auto">
+<button class="flex-1 sm:flex-initial h-10 px-4 rounded-lg bg-slate-800 hover:bg-slate-750 text-slate-300 text-sm font-medium transition-colors" type="button">
+              Test Alert
+            </button>
+<button class="flex-1 sm:flex-initial h-10 px-5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-all shadow-md flex items-center justify-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Save &amp; Activate Rule</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Active Rules Table Section -->
+<section class="bg-[#111827] border border-slate-800/90 rounded-2xl overflow-hidden shadow-lg">
+<!-- Table Toolbar -->
+<div class="p-5 border-b border-slate-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div class="flex flex-wrap items-center gap-3">
+<div class="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg">
+<span class="material-symbols-outlined text-slate-400 text-[18px]">search</span>
+<input class="bg-transparent text-xs text-slate-200 placeholder-slate-500 focus:outline-none w-52" placeholder="Search active rules..." type="text">
+</div>
+<div class="relative">
+<select class="h-9 bg-slate-900 border border-slate-800 text-slate-300 text-xs px-3 pr-8 rounded-lg appearance-none cursor-pointer focus:outline-none">
+<option value="all">All Zones</option>
+<option value="restricted">Restricted Zones</option>
+<option value="delivery">Logistics Hubs</option>
+</select>
+<span class="material-symbols-outlined absolute right-2 top-2 pointer-events-none text-slate-400 text-[16px]">expand_more</span>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<span class="text-xs text-slate-400">Filter Status:</span>
+<div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800">
+<button class="px-2.5 py-1 rounded text-xs font-medium bg-emerald-500/20 text-emerald-400" type="button">Active (3)</button>
+<button class="px-2.5 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200" type="button">Paused (1)</button>
+</div>
+</div>
+</div>
+<!-- Curated 4-Row Clean Rules Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-slate-800/70 text-xs text-slate-400 uppercase tracking-wider bg-slate-900/30">
+<th class="py-3.5 px-6 font-medium w-[32%]">Policy Name</th>
+<th class="py-3.5 px-6 font-medium w-[18%]">Target Geofence</th>
+<th class="py-3.5 px-6 font-medium w-[18%]">Vehicle Cohort</th>
+<th class="py-3.5 px-6 font-medium w-[14%]">Trigger</th>
+
+<th class="py-3.5 px-6 font-medium text-center w-[10%]">Status</th>
+<th class="py-3.5 px-6 font-medium text-right w-[8%]">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-800/60 text-sm">
+<!-- Item 1: Restricted Airspace Incursion -->
+<tr class="hover:bg-slate-800/30 transition-colors">
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="font-medium text-white">Restricted Airspace Incursion</span>
+<span class="text-xs text-slate-400 mt-0.5">High-priority alert if any aircraft or asset breaches no-fly zone</span>
+</div>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                    Restricted Airspace Zone
+                  </span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs text-slate-300 font-medium">All Vehicles (42)</span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-rose-300 font-medium">Entry Only</span>
+</td>
+
+<td class="py-4 px-6 text-center whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400">
+                    Active
+                  </span>
+</td>
+<td class="py-4 px-6 text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="text-slate-400 hover:text-white p-1 rounded transition-colors" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="text-slate-400 hover:text-rose-400 p-1 rounded transition-colors" title="Delete">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Item 2: Port Hub Docking -->
+<tr class="hover:bg-slate-800/30 transition-colors">
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="font-medium text-white">Port Seattle Hub Docking</span>
+<span class="text-xs text-slate-400 mt-0.5">Notifies warehouse dock dispatch team 15 minutes before arrival</span>
+</div>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">
+<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                    Port Seattle Dock B
+                  </span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs text-slate-300 font-medium">12 Heavy Freight Units</span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-medium">Entry Only</span>
+</td>
+
+<td class="py-4 px-6 text-center whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400">
+                    Active
+                  </span>
+</td>
+<td class="py-4 px-6 text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="text-slate-400 hover:text-white p-1 rounded transition-colors" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="text-slate-400 hover:text-rose-400 p-1 rounded transition-colors" title="Delete">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Item 3: Downtown Speed Corridor -->
+<tr class="hover:bg-slate-800/30 transition-colors">
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="font-medium text-white">Downtown Speed Corridor Policy</span>
+<span class="text-xs text-slate-400 mt-0.5">Maintains speed limit compliance and safety checks in high pedestrian zone</span>
+</div>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20">
+<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                    Downtown Urban Core
+                  </span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs text-slate-300 font-medium">Urban Couriers (18)</span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-medium">Both (Entry &amp; Exit)</span>
+</td>
+
+<td class="py-4 px-6 text-center whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400">
+                    Active
+                  </span>
+</td>
+<td class="py-4 px-6 text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="text-slate-400 hover:text-white p-1 rounded transition-colors" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="text-slate-400 hover:text-rose-400 p-1 rounded transition-colors" title="Delete">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Item 4: Highway Toll Exit Settlement (Paused Example) -->
+<tr class="hover:bg-slate-800/30 transition-colors opacity-75">
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="font-medium text-white">Highway Floating Bridge Toll Exit</span>
+<span class="text-xs text-slate-400 mt-0.5">Logs vehicle trip completion and tolls when leaving expressway</span>
+</div>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                    I-90 Bridge Tollway
+                  </span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs text-slate-400 font-medium">All Vehicles (42)</span>
+</td>
+<td class="py-4 px-6 whitespace-nowrap">
+<span class="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-medium">Exit Only</span>
+</td>
+
+<td class="py-4 px-6 text-center whitespace-nowrap">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400">
+                    Paused
+                  </span>
+</td>
+<td class="py-4 px-6 text-right whitespace-nowrap">
+<div class="flex items-center justify-end gap-2">
+<button class="text-slate-400 hover:text-white p-1 rounded transition-colors" title="Edit">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+</button>
+<button class="text-slate-400 hover:text-rose-400 p-1 rounded transition-colors" title="Delete">
+<span class="material-symbols-outlined text-[18px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Clean Pagination / Footer -->
+<div class="p-4 px-6 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
+<span>Showing 4 curated alert rules</span>
+<div class="flex items-center gap-2">
+<button class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 disabled:opacity-50" disabled="">Previous</button>
+<span class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium">1</span>
+<button class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">Next</button>
+</div>
+</div>
+</section>
+</main>
+</div>
+
+
+</body></html>
