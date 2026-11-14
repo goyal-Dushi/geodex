@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"geofencing-system/backend/internal/middleware"
@@ -92,5 +93,80 @@ func (c *GeofenceController) GetGeofences(w http.ResponseWriter, r *http.Request
 	views.WriteJSON(w, r, http.StatusOK, map[string]any{
 		"geofences": geofences,
 		"count":     len(geofences), // len() ≈ `.length`
+	})
+}
+
+// UpdateGeofence handles PUT /geofences/{id} → 200 OK.
+//
+// Updates a geofence's polygon vertices, category, or status.
+// Node.js comparison:
+//
+//	app.put('/geofences/:id', async (req, res) => {
+//	  const id = req.params.id;
+//	  const userId = req.user.sub;
+//	  const updated = await updateGeofence(userId, id, req.body);
+//	  res.json({ status: 'success', data: updated });
+//	});
+func (c *GeofenceController) UpdateGeofence(w http.ResponseWriter, r *http.Request) {
+	// Step 1: extract path parameter {id} (Express: req.params.id)
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if id == "" {
+		views.WriteErrorWithCode(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "geofence id is required")
+		return
+	}
+
+	// Step 2: decode JSON body
+	var req models.UpdateGeofenceRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	// Step 3: extract authenticated user from context (Express: req.user.sub)
+	userID := middleware.GetUserID(r)
+
+	// Step 4: delegate mutation to model layer
+	geofence, err := models.UpdateGeofence(r.Context(), c.pool, userID, id, req)
+	if err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	// Step 5: respond with standard success envelope
+	views.WriteJSON(w, r, http.StatusOK, map[string]any{
+		"status": "success",
+		"data":   geofence,
+	})
+}
+
+// DeleteGeofence handles DELETE /geofences/{id} → 200 OK.
+//
+// Atomically cleans up dependent rules and history, then deletes the geofence.
+// Node.js comparison:
+//
+//	app.delete('/geofences/:id', async (req, res) => {
+//	  await deleteGeofence(req.user.sub, req.params.id);
+//	  res.json({ status: 'success', data: { id: req.params.id, deleted: true } });
+//	});
+func (c *GeofenceController) DeleteGeofence(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if id == "" {
+		views.WriteErrorWithCode(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "geofence id is required")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+
+	if err := models.DeleteGeofence(r.Context(), c.pool, userID, id); err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	views.WriteJSON(w, r, http.StatusOK, map[string]any{
+		"status": "success",
+		"data": map[string]any{
+			"id":      id,
+			"deleted": true,
+		},
 	})
 }
