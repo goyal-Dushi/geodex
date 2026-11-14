@@ -87,7 +87,7 @@ export function OtpConfirmForm({
           className="inline-flex items-center gap-1 text-text-secondary hover:text-text-primary"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Sign In</span>
+          <span>Back to Sign Up</span>
         </button>
         <button
           type="button"

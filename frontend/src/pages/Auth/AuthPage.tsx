@@ -1,4 +1,4 @@
-import { Radar, ShieldCheck } from 'lucide-react';
+import { Radar } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { hasCognitoEnv } from '@/common/utils/amplifyConfig';
@@ -75,8 +75,8 @@ export function AuthPage() {
               type="button"
               onClick={() => form.switchMode('signin')}
               className={`rounded-sm py-1.5 text-xs font-semibold transition-colors ${form.mode === 'signin'
-                  ? 'bg-secondary-container text-on-secondary-container shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary'
+                ? 'bg-secondary-container text-on-secondary-container shadow-xs'
+                : 'text-text-secondary hover:text-text-primary'
                 }`}
             >
               Sign In
@@ -85,8 +85,8 @@ export function AuthPage() {
               type="button"
               onClick={() => form.switchMode('signup')}
               className={`rounded-sm py-1.5 text-xs font-semibold transition-colors ${form.mode === 'signup'
-                  ? 'bg-secondary-container text-on-secondary-container shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary'
+                ? 'bg-secondary-container text-on-secondary-container shadow-xs'
+                : 'text-text-secondary hover:text-text-primary'
                 }`}
             >
               Create Account
@@ -120,29 +120,28 @@ export function AuthPage() {
 
         {form.mode === 'signin' && (
           <LoginForm
-            email={form.email}
-            password={form.password}
+            email={form.loginEmail}
+            password={form.loginPassword}
             isSubmitting={form.isSubmitting}
-            onEmailChange={form.setEmail}
-            onPasswordChange={form.setPassword}
+            onEmailChange={form.setLoginEmail}
+            onPasswordChange={form.setLoginPassword}
             onSubmit={() => void form.submitLogin()}
-            onOpenOtp={() => form.switchMode('confirm_otp')}
           />
         )}
 
         {form.mode === 'signup' && (
           <SignupForm
-            name={form.name}
-            email={form.email}
-            password={form.password}
-            confirmPassword={form.confirmPassword}
-            acceptedTerms={form.acceptedTerms}
+            name={form.signupName}
+            email={form.signupEmail}
+            password={form.signupPassword}
+            confirmPassword={form.signupConfirmPassword}
+            acceptedTerms={form.signupAcceptedTerms}
             isSubmitting={form.isSubmitting}
-            onNameChange={form.setName}
-            onEmailChange={form.setEmail}
-            onPasswordChange={form.setPassword}
-            onConfirmPasswordChange={form.setConfirmPassword}
-            onTermsChange={form.setAcceptedTerms}
+            onNameChange={form.setSignupName}
+            onEmailChange={form.setSignupEmail}
+            onPasswordChange={form.setSignupPassword}
+            onConfirmPasswordChange={form.setSignupConfirmPassword}
+            onTermsChange={form.setSignupAcceptedTerms}
             onSubmit={() => void form.submitSignup()}
             onSwitchToLogin={() => form.switchMode('signin')}
           />
@@ -150,14 +149,14 @@ export function AuthPage() {
 
         {form.mode === 'confirm_otp' && (
           <OtpConfirmForm
-            email={form.email}
+            email={form.otpEmail}
             otpCode={form.otpCode}
             isSubmitting={form.isSubmitting}
-            onEmailChange={form.setEmail}
+            onEmailChange={form.setOtpEmail}
             onOtpChange={form.setOtpCode}
             onSubmit={() => void form.submitOtp()}
             onResend={() => void form.handleResendOtp()}
-            onBack={() => form.switchMode('signin')}
+            onBack={() => form.switchMode('signup')}
           />
         )}
       </div>

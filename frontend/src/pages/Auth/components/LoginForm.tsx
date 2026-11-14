@@ -8,7 +8,6 @@ interface LoginFormProps {
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: () => void;
-  onOpenOtp: () => void;
 }
 
 /**
@@ -23,7 +22,6 @@ export function LoginForm({
   onEmailChange,
   onPasswordChange,
   onSubmit,
-  onOpenOtp,
 }: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const emailId = useId();
@@ -102,16 +100,6 @@ export function LoginForm({
         <span>{isSubmitting ? 'SIGNING IN...' : 'LOGIN'}</span>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </button>
-
-      <div className="mt-2 border-t border-surface-stroke pt-3">
-        <button
-          type="button"
-          onClick={onOpenOtp}
-          className="font-mono text-[11px] text-secondary transition-colors hover:text-text-primary"
-        >
-          Enter OTP verification code
-        </button>
-      </div>
     </form>
   );
 }

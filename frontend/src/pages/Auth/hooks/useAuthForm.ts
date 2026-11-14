@@ -2,31 +2,40 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/common/hooks/useAuth';
+import { validateSignupPassword } from '@/pages/Auth/utils/passwordValidation';
 
 export type AuthTabMode = 'signin' | 'signup' | 'confirm_otp';
 
 /**
  * Page-scoped hook managing operator sign-in, registration, and Cognito OTP confirmation.
- * Coordinates form validation, loading state, and inline transition to `confirm_otp`
- * whenever Cognito returns `CONFIRM_SIGN_UP`.
- *
- * @example
- * const authForm = useAuthForm();
- * // Call authForm.submitLogin() or authForm.submitSignup() from form components.
+ * Maintains isolated form states for sign-in and sign-up, and resets all sign-up fields
+ * upon successful registration/OTP verification.
  */
 export function useAuthForm() {
   const navigate = useNavigate();
   const { login, register, confirmRegistration, resendOtp } = useAuth();
 
   const [mode, setMode] = useState<AuthTabMode>('signin');
-  const [email, setEmail] = useState('');
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [signupName, setSignupName] = useState('');
+  const [signupEmail, setSignupEmail] = useState('');
+  const [signupPassword, setSignupPassword] = useState('');
+  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
+  const [signupAcceptedTerms, setSignupAcceptedTerms] = useState(false);
+  const [otpEmail, setOtpEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const clearSignupState = () => {
+    setSignupName('');
+    setSignupEmail('');
+    setSignupPassword('');
+    setSignupConfirmPassword('');
+    setSignupAcceptedTerms(false);
+    setOtpCode('');
+  };
 
   const switchMode = (nextMode: AuthTabMode) => {
     setErrorMessage(null);
@@ -35,15 +44,16 @@ export function useAuthForm() {
 
   const submitLogin = async () => {
     setErrorMessage(null);
-    if (!email.trim() || !password) {
+    if (!loginEmail.trim() || !loginPassword) {
       setErrorMessage('Email and password are required.');
       return;
     }
     setIsSubmitting(true);
     try {
-      const res = await login(email.trim(), password);
+      const res = await login(loginEmail.trim(), loginPassword);
       if (res.requiresConfirmation) {
         toast.info('Account verification required. Enter your OTP code.');
+        setOtpEmail(loginEmail.trim());
         setMode('confirm_otp');
         return;
       }
@@ -60,19 +70,23 @@ export function useAuthForm() {
 
   const submitSignup = async () => {
     setErrorMessage(null);
-    if (!name.trim() || !email.trim()) {
+    if (!signupName.trim() || !signupEmail.trim()) {
       setErrorMessage('Full name and work email are required.');
       return;
     }
-    if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters long.');
+    const passwordCheck = validateSignupPassword(signupPassword);
+    if (!passwordCheck.isValid) {
+      setErrorMessage(
+        passwordCheck.errorMessage ??
+          'Password must be at least 8 characters with uppercase, lowercase, and a number or symbol.',
+      );
       return;
     }
-    if (password !== confirmPassword) {
+    if (signupPassword !== signupConfirmPassword) {
       setErrorMessage('Passwords do not match.');
       return;
     }
-    if (!acceptedTerms) {
+    if (!signupAcceptedTerms) {
       setErrorMessage('Please accept the Terms of Service and Privacy Policy.');
       return;
     }
@@ -80,15 +94,18 @@ export function useAuthForm() {
     setIsSubmitting(true);
     try {
       const res = await register({
-        name: name.trim(),
-        email: email.trim(),
-        password,
+        name: signupName.trim(),
+        email: signupEmail.trim(),
+        password: signupPassword,
       });
       if (res.isComplete) {
         toast.success('Account created. You can now sign in.');
+        setLoginEmail(signupEmail.trim());
+        clearSignupState();
         setMode('signin');
       } else {
         toast.info('Verification code sent to your email.');
+        setOtpEmail(signupEmail.trim());
         setMode('confirm_otp');
       }
     } catch (err) {
@@ -102,15 +119,16 @@ export function useAuthForm() {
 
   const submitOtp = async () => {
     setErrorMessage(null);
-    if (!email.trim() || !otpCode.trim()) {
+    if (!otpEmail.trim() || !otpCode.trim()) {
       setErrorMessage('Email and 6-digit verification code are required.');
       return;
     }
     setIsSubmitting(true);
     try {
-      await confirmRegistration(email.trim(), otpCode.trim());
+      await confirmRegistration(otpEmail.trim(), otpCode.trim());
       toast.success('Account verified. Please sign in.');
-      setOtpCode('');
+      setLoginEmail(otpEmail.trim());
+      clearSignupState();
       setMode('signin');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Invalid verification code.';
@@ -122,12 +140,12 @@ export function useAuthForm() {
   };
 
   const handleResendOtp = async () => {
-    if (!email.trim()) {
+    if (!otpEmail.trim()) {
       setErrorMessage('Enter your email address first to resend the code.');
       return;
     }
     try {
-      await resendOtp(email.trim());
+      await resendOtp(otpEmail.trim());
       toast.success('A new verification code has been dispatched.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to resend code.';
@@ -138,18 +156,24 @@ export function useAuthForm() {
   return {
     mode,
     switchMode,
-    email,
-    setEmail,
-    name,
-    setName,
-    password,
-    setPassword,
-    confirmPassword,
-    setConfirmPassword,
+    loginEmail,
+    setLoginEmail,
+    loginPassword,
+    setLoginPassword,
+    signupName,
+    setSignupName,
+    signupEmail,
+    setSignupEmail,
+    signupPassword,
+    setSignupPassword,
+    signupConfirmPassword,
+    setSignupConfirmPassword,
+    signupAcceptedTerms,
+    setSignupAcceptedTerms,
+    otpEmail,
+    setOtpEmail,
     otpCode,
     setOtpCode,
-    acceptedTerms,
-    setAcceptedTerms,
     errorMessage,
     setErrorMessage,
     isSubmitting,
@@ -157,5 +181,6 @@ export function useAuthForm() {
     submitSignup,
     submitOtp,
     handleResendOtp,
+    clearSignupState,
   };
 }
