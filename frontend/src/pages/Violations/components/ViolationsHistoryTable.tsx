@@ -75,27 +75,30 @@ export function ViolationsHistoryTable({
             {violations.map((record) => (
               <tr key={record.id} className="hover:bg-surface-hover/50">
                 <td className="px-3.5 py-3 font-mono text-[11px] text-text-secondary">
-                  {formatTimestamp(record.recorded_at)}
+                  {formatTimestamp(record.timestamp || record.recorded_at)}
                 </td>
                 <td className="px-3.5 py-3">
-                  <p className="font-mono font-semibold text-text-primary">{record.vehicle_number}</p>
-                  <p className="text-[11px] text-text-muted">
-                    {record.driver_name} • {record.vehicle_type}
-                  </p>
+                  <p className="font-mono font-semibold text-text-primary">{record.vehicle_number || '—'}</p>
+                  {(record.driver_name || record.vehicle_type) ? (
+                    <p className="text-[11px] text-text-muted">
+                      {[record.driver_name, record.vehicle_type].filter(Boolean).join(' • ')}
+                    </p>
+                  ) : null}
                 </td>
                 <td className="px-3.5 py-3">
-                  <p className="font-medium text-text-primary">{record.geofence_name}</p>
-                  <div className="mt-1">
-                    <CategoryBadge category={record.geofence_category} compact />
-                  </div>
+                  <p className="font-medium text-text-primary">{record.geofence_name || '—'}</p>
+                  {record.geofence_category && (
+                    <div className="mt-1">
+                      <CategoryBadge category={record.geofence_category} compact />
+                    </div>
+                  )}
                 </td>
                 <td className="px-3.5 py-3">
                   <span
-                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                      record.event_type === 'entry'
+                    className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${record.event_type === 'entry'
                         ? 'bg-red-500/15 text-[#FCA5A5]'
                         : 'bg-emerald-500/15 text-accent-emerald'
-                    }`}
+                      }`}
                   >
                     {record.event_type}
                   </span>

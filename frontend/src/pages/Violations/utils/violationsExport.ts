@@ -18,21 +18,21 @@ export function exportViolationsAsCsv(records: ViolationRecord[]): void {
     'event_type',
     'latitude',
     'longitude',
-    'recorded_at',
+    'timestamp',
   ];
   const rows = records.map((r) =>
     [
       r.id,
       r.event_id,
       r.vehicle_number,
-      r.driver_name,
-      r.vehicle_type,
+      r.driver_name ?? '',
+      r.vehicle_type ?? '',
       r.geofence_name,
-      r.geofence_category,
+      r.geofence_category ?? '',
       r.event_type,
       r.latitude,
       r.longitude,
-      r.recorded_at,
+      r.timestamp || r.recorded_at || '',
     ]
       .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
       .join(','),
