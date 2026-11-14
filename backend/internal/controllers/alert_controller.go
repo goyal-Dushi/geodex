@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"geofencing-system/backend/internal/middleware"
@@ -80,5 +81,80 @@ func (c *AlertController) GetAlerts(w http.ResponseWriter, r *http.Request) {
 	views.WriteJSON(w, r, http.StatusOK, map[string]any{
 		"alerts": rules,
 		"count":  len(rules),
+	})
+}
+
+// UpdateAlertRule handles PUT /alerts/{id} → 200 OK.
+//
+// Updates an alert rule configuration and returns the updated rule with joined geofence/vehicle names.
+// Node.js comparison:
+//
+//	app.put('/alerts/:id', async (req, res) => {
+//	  const id = req.params.id;
+//	  const userId = req.user.sub;
+//	  const updated = await updateAlertRule(userId, id, req.body);
+//	  res.json({ status: 'success', data: updated });
+//	});
+func (c *AlertController) UpdateAlertRule(w http.ResponseWriter, r *http.Request) {
+	// Step 1: extract path parameter {id} (Express: req.params.id)
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if id == "" {
+		views.WriteErrorWithCode(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "alert id is required")
+		return
+	}
+
+	// Step 2: decode JSON body
+	var req models.UpdateAlertRuleRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	// Step 3: extract authenticated user from context
+	userID := middleware.GetUserID(r)
+
+	// Step 4: execute update in model layer
+	rule, err := models.UpdateAlertRule(r.Context(), c.pool, userID, id, req)
+	if err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	// Step 5: respond with standard envelope
+	views.WriteJSON(w, r, http.StatusOK, map[string]any{
+		"status": "success",
+		"data":   rule,
+	})
+}
+
+// DeleteAlertRule handles DELETE /alerts/{id} → 200 OK.
+//
+// Removes an alert rule owned by the authenticated user.
+// Node.js comparison:
+//
+//	app.delete('/alerts/:id', async (req, res) => {
+//	  await deleteAlertRule(req.user.sub, req.params.id);
+//	  res.json({ status: 'success', data: { id: req.params.id, deleted: true } });
+//	});
+func (c *AlertController) DeleteAlertRule(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimSpace(chi.URLParam(r, "id"))
+	if id == "" {
+		views.WriteErrorWithCode(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "alert id is required")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+
+	if err := models.DeleteAlertRule(r.Context(), c.pool, userID, id); err != nil {
+		respondCodedModelError(w, r, err)
+		return
+	}
+
+	views.WriteJSON(w, r, http.StatusOK, map[string]any{
+		"status": "success",
+		"data": map[string]any{
+			"id":      id,
+			"deleted": true,
+		},
 	})
 }
