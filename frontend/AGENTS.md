@@ -20,6 +20,7 @@
    - `src/pages/<PageName>/{<PageName>Page.tsx,components,hooks,utils}/` — Page-scoped modules (`Auth`, `CommandCenter`, `Geofences`, `Vehicles`, `AlertRules`, `Violations`).
    - `src/store/` — Global Zustand stores (`useAuthStore.ts`, `useAppStore.ts`).
 4. **Documentation & Comments**: Every utility function, hook, and component must include clear JSDoc comments (with `@example` blocks on non-trivial flows) for first-time contributors.
+5. **Prop Spreading for Multi-Property Objects**: Whenever passing multiple properties or callbacks from the same object (e.g. a custom hook return value, form state, or domain object) down to a child component, spread the object (e.g. `<Child {...form} />` or `<Child {...simulator} />`) instead of forwarding each property individually. Type the child component's props using `Pick<ReturnType<typeof useHook>, ...>` (or the shared object type) so props stay strongly typed and JSX remains concise. Never spread uncurated objects onto native HTML/DOM elements.
 
 ## Spatial & API Contracts (`API_CONTRACT.md`)
 - **Coordinate Order**: Strictly `[latitude, longitude]` (`LatLonTuple`) everywhere on the frontend and in REST payloads. Never send `[lon, lat]`.
