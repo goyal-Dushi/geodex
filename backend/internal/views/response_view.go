@@ -47,3 +47,16 @@ func WriteError(w http.ResponseWriter, r *http.Request, statusCode int, message 
 		"status": "error",
 	})
 }
+
+// WriteErrorWithCode renders `{"error": message, "status": "error", "code": code, "time_ns": "..."}`.
+// Node.js comparison: res.status(statusCode).json({ status: "error", error: message, code, time_ns: "..." }).
+func WriteErrorWithCode(w http.ResponseWriter, r *http.Request, statusCode int, code string, message string) {
+	resp := map[string]any{
+		"error":  message,
+		"status": "error",
+	}
+	if code != "" {
+		resp["code"] = code
+	}
+	WriteJSON(w, r, statusCode, resp)
+}

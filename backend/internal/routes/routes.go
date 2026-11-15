@@ -43,10 +43,12 @@ func NewRouter(cfg *config.Config, auth *middleware.CognitoAuthMiddleware, c Con
 
 	// ---- Protected routes (Cognito Bearer token required) ----
 	r.Group(func(r chi.Router) {
-		// r.Use(auth.VerifyToken)
+		r.Use(auth.VerifyToken)
 
 		r.Post("/geofences", c.Geofence.CreateGeofence)
 		r.Get("/geofences", c.Geofence.GetGeofences)
+		r.Put("/geofences/{id}", c.Geofence.UpdateGeofence)
+		r.Delete("/geofences/{id}", c.Geofence.DeleteGeofence)
 
 		r.Post("/vehicles", c.Vehicle.CreateVehicle)
 		r.Get("/vehicles", c.Vehicle.GetVehicles)
@@ -55,6 +57,8 @@ func NewRouter(cfg *config.Config, auth *middleware.CognitoAuthMiddleware, c Con
 
 		r.Post("/alerts/configure", c.Alert.ConfigureAlert)
 		r.Get("/alerts", c.Alert.GetAlerts)
+		r.Put("/alerts/{id}", c.Alert.UpdateAlertRule)
+		r.Delete("/alerts/{id}", c.Alert.DeleteAlertRule)
 
 		r.Get("/violations/history", c.Violation.GetViolationsHistory)
 	})
