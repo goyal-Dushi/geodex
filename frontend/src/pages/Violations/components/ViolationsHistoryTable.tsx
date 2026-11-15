@@ -96,8 +96,8 @@ export function ViolationsHistoryTable({
                 <td className="px-3.5 py-3">
                   <span
                     className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${record.event_type === 'entry'
-                        ? 'bg-red-500/15 text-[#FCA5A5]'
-                        : 'bg-emerald-500/15 text-accent-emerald'
+                        ? 'bg-emerald-500/15 text-accent-emerald'
+                        : 'bg-red-500/15 text-[#FCA5A5]'
                       }`}
                   >
                     {record.event_type}
