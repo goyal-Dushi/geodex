@@ -1,41 +1,43 @@
 import { SignupPasswordFields } from '@/pages/Auth/components/SignupPasswordFields';
+import type { useAuthForm } from '@/pages/Auth/hooks/useAuthForm';
 import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 
-interface SignupFormProps {
-  name: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  acceptedTerms: boolean;
-  isSubmitting: boolean;
-  onNameChange: (v: string) => void;
-  onEmailChange: (v: string) => void;
-  onPasswordChange: (v: string) => void;
-  onConfirmPasswordChange: (v: string) => void;
-  onTermsChange: (v: boolean) => void;
-  onSubmit: () => void;
-  onSwitchToLogin: () => void;
-}
+export type SignupFormProps = Pick<
+  ReturnType<typeof useAuthForm>,
+  | 'signupName'
+  | 'signupEmail'
+  | 'signupPassword'
+  | 'signupConfirmPassword'
+  | 'signupAcceptedTerms'
+  | 'isSubmitting'
+  | 'setSignupName'
+  | 'setSignupEmail'
+  | 'setSignupPassword'
+  | 'setSignupConfirmPassword'
+  | 'setSignupAcceptedTerms'
+  | 'submitSignup'
+  | 'switchMode'
+>;
 
 /**
  * Operator account registration form matching Stitch `operator_sign_up` screen.
  * Enforces full password complexity validation via `SignupPasswordFields`.
  */
 export function SignupForm({
-  name,
-  email,
-  password,
-  confirmPassword,
-  acceptedTerms,
+  signupName,
+  signupEmail,
+  signupPassword,
+  signupConfirmPassword,
+  signupAcceptedTerms,
   isSubmitting,
-  onNameChange,
-  onEmailChange,
-  onPasswordChange,
-  onConfirmPasswordChange,
-  onTermsChange,
-  onSubmit,
-  onSwitchToLogin,
+  setSignupName,
+  setSignupEmail,
+  setSignupPassword,
+  setSignupConfirmPassword,
+  setSignupAcceptedTerms,
+  submitSignup,
+  switchMode,
 }: SignupFormProps) {
   const nameId = useId();
   const emailId = useId();
@@ -45,7 +47,7 @@ export function SignupForm({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit();
+        void submitSignup();
       }}
       className="flex flex-col gap-3.5"
     >
@@ -60,8 +62,8 @@ export function SignupForm({
           required
           autoComplete="name"
           placeholder="e.g. Alex Morgan"
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
+          value={signupName}
+          onChange={(e) => setSignupName(e.target.value)}
           className="h-9 w-full rounded-sm border border-surface-stroke bg-surface-container-lowest px-3 text-xs text-text-primary placeholder:text-text-muted focus:border-primary-accent focus:outline-none"
         />
       </div>
@@ -79,17 +81,17 @@ export function SignupForm({
           autoCapitalize="none"
           spellCheck={false}
           placeholder="operator@company.io"
-          value={email}
-          onChange={(e) => onEmailChange(e.target.value)}
+          value={signupEmail}
+          onChange={(e) => setSignupEmail(e.target.value)}
           className="h-9 w-full rounded-sm border border-surface-stroke bg-surface-container-lowest px-3 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-primary-accent focus:outline-none"
         />
       </div>
 
       <SignupPasswordFields
-        password={password}
-        confirmPassword={confirmPassword}
-        onPasswordChange={onPasswordChange}
-        onConfirmPasswordChange={onConfirmPasswordChange}
+        password={signupPassword}
+        confirmPassword={signupConfirmPassword}
+        onPasswordChange={setSignupPassword}
+        onConfirmPasswordChange={setSignupConfirmPassword}
       />
 
       <div className="flex items-start gap-2 pt-1">
@@ -97,8 +99,8 @@ export function SignupForm({
           id={termsId}
           type="checkbox"
           required
-          checked={acceptedTerms}
-          onChange={(e) => onTermsChange(e.target.checked)}
+          checked={signupAcceptedTerms}
+          onChange={(e) => setSignupAcceptedTerms(e.target.checked)}
           className="mt-0.5 h-4 w-4 rounded-sm accent-primary-accent"
         />
         <label htmlFor={termsId} className="text-xs text-on-surface-variant">
@@ -119,7 +121,7 @@ export function SignupForm({
         Already have an account?{' '}
         <button
           type="button"
-          onClick={onSwitchToLogin}
+          onClick={() => switchMode('signin')}
           className="font-medium text-primary hover:underline"
         >
           Sign in

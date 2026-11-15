@@ -96,12 +96,11 @@ export function AuthPage() {
 
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-text-primary">
-            {form.mode === 'signin' && 'Operator Console Login'}
-            {form.mode === 'signup' && 'Create Operator Account'}
-            {form.mode === 'confirm_otp' && 'Verify Operator Email'}
+            {form.mode === 'signin' && 'Login'}
+            {form.mode === 'signup' && 'Create Account'}
+            {form.mode === 'confirm_otp' && 'Verify Email'}
           </h1>
           <p className="mt-0.5 text-xs text-text-secondary">
-            {form.mode === 'signin' && 'Authenticate with AWS Cognito IAM credentials.'}
             {form.mode === 'signup' &&
               'Register for fleet tracking and perimeter intelligence access.'}
             {form.mode === 'confirm_otp' &&
@@ -129,23 +128,7 @@ export function AuthPage() {
           />
         )}
 
-        {form.mode === 'signup' && (
-          <SignupForm
-            name={form.signupName}
-            email={form.signupEmail}
-            password={form.signupPassword}
-            confirmPassword={form.signupConfirmPassword}
-            acceptedTerms={form.signupAcceptedTerms}
-            isSubmitting={form.isSubmitting}
-            onNameChange={form.setSignupName}
-            onEmailChange={form.setSignupEmail}
-            onPasswordChange={form.setSignupPassword}
-            onConfirmPasswordChange={form.setSignupConfirmPassword}
-            onTermsChange={form.setSignupAcceptedTerms}
-            onSubmit={() => void form.submitSignup()}
-            onSwitchToLogin={() => form.switchMode('signin')}
-          />
-        )}
+        {form.mode === 'signup' && <SignupForm {...form} />}
 
         {form.mode === 'confirm_otp' && (
           <OtpConfirmForm
