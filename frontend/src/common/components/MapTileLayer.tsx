@@ -1,29 +1,16 @@
 import { TileLayer } from 'react-leaflet';
 
-export type BasemapStyle = 'dark' | 'satellite';
-
-interface MapTileLayerProps {
-  style: BasemapStyle;
-}
-
 /**
- * Shared Leaflet `<TileLayer>` supporting `DESIGN.md` dark-mode CartoDB basemap
- * and Esri World Imagery satellite mode.
+ * Shared Leaflet `<TileLayer>` providing a clean, keyless dark tactical basemap
+ * powered by OpenStreetMap and CSS contrast/invert filters.
  */
-export function MapTileLayer({ style }: MapTileLayerProps) {
-  if (style === 'satellite') {
-    return (
-      <TileLayer
-        attribution="Tiles &copy; Esri"
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-      />
-    );
-  }
-
+export function MapTileLayer() {
   return (
     <TileLayer
-      attribution="&copy; OpenStreetMap &copy; CARTO"
-      url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+      className="dark-map-tiles"
+      maxZoom={19}
     />
   );
 }

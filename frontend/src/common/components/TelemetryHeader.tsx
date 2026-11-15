@@ -1,7 +1,8 @@
 import { Activity, Bell, Menu, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { pingServer } from '@/common/utils/apiServices';
+import { useHTTP } from '@/common/hooks/useHTTP';
+import type { ApiResponse } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
 import { formatTimeNs } from '@/common/utils/formatters';
 import { useAppStore } from '@/store/useAppStore';
@@ -19,6 +20,7 @@ export function TelemetryHeader({
   pageTitle,
   onOpenMobileMenu,
 }: TelemetryHeaderProps) {
+  const { post } = useHTTP();
   const wsConnected = useAppStore((s) => s.wsConnected);
   const lastTimeNs = useAppStore((s) => s.lastTimeNs);
   const unreadAlertCount = useAppStore((s) => s.unreadAlertCount);
@@ -28,7 +30,10 @@ export function TelemetryHeader({
   const handlePing = async () => {
     setPinging(true);
     try {
-      const res = await pingServer('telemetry-check');
+      const res = await post<ApiResponse<{ pong: string; received_at: string }>>(
+        '/api/ping',
+        { ping: 'telemetry-check' },
+      );
       toast.success(`Backend online (${formatTimeNs(res.time_ns)})`);
     } catch (err) {
       toast.error(extractApiError(err, 'Backend unreachable'));

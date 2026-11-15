@@ -5,7 +5,6 @@ import { LiveAlertDrawer } from '@/common/components/LiveAlertDrawer';
 import { SidebarNav } from '@/common/components/SidebarNav';
 import { TelemetryHeader } from '@/common/components/TelemetryHeader';
 import { useAlertSocket } from '@/common/hooks/useAlertSocket';
-import { useFleetData } from '@/common/hooks/useFleetData';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'Command Center & Simulation',
@@ -25,7 +24,6 @@ export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useAlertSocket();
-  useFleetData(true);
 
   const pageTitle = ROUTE_TITLES[pathname] ?? 'Operations Console';
 

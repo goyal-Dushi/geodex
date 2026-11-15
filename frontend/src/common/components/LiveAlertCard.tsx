@@ -39,7 +39,7 @@ export function LiveAlertCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <CategoryBadge
               category={alert.geofence.category}
-              label={alert.geofence.name}
+              label={alert.geofence.geofence_name}
               compact
             />
             <span className="rounded-sm bg-surface-container-high px-1.5 py-0.5 font-mono text-[10px] uppercase text-on-surface-variant">
@@ -56,10 +56,10 @@ export function LiveAlertCard({
 
           <div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-text-muted">
             <span>
-              {formatCoords(alert.coordinates.latitude, alert.coordinates.longitude)}
+              {formatCoords(alert.location.latitude, alert.location.longitude)}
             </span>
             <span>•</span>
-            <span>{formatRelativeTime(alert.recorded_at)}</span>
+            <span>{formatRelativeTime(alert.timestamp)}</span>
           </div>
         </button>
 

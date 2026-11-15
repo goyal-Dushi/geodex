@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   History,
   LogOut,
@@ -7,6 +8,7 @@ import {
   User,
   Zap,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/common/components/ConfirmDialog';
 import { SidebarNavItem } from '@/common/components/SidebarNavItem';
 import { useAuth } from '@/common/hooks/useAuth';
 import { useAppStore } from '@/store/useAppStore';
@@ -26,6 +28,18 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
   const vehicleCount = useAppStore((s) => s.vehicles.length);
   const alertRuleCount = useAppStore((s) => s.alertRules.length);
   const unreadAlertCount = useAppStore((s) => s.unreadAlertCount);
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const handleConfirmSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsSigningOut(false);
+      setConfirmSignOutOpen(false);
+    }
+  };
 
   return (
     <aside className="flex h-full w-64 flex-col border-r border-surface-stroke bg-surface-container-lowest">
@@ -47,9 +61,8 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
         <div className="flex items-center justify-between rounded-lg border border-surface-stroke bg-surface-container-low px-2.5 py-1.5">
           <div className="flex items-center gap-2">
             <span
-              className={`h-2 w-2 rounded-full ${
-                wsConnected ? 'bg-tertiary animate-pulse' : 'bg-amber-400'
-              }`}
+              className={`h-2 w-2 rounded-full ${wsConnected ? 'bg-tertiary animate-pulse' : 'bg-amber-400'
+                }`}
               aria-hidden="true"
             />
             <span className="text-[11px] font-medium text-on-surface-variant">
@@ -57,9 +70,8 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
             </span>
           </div>
           <span
-            className={`font-mono text-[10px] font-semibold ${
-              wsConnected ? 'text-tertiary' : 'text-amber-400'
-            }`}
+            className={`font-mono text-[10px] font-semibold ${wsConnected ? 'text-tertiary' : 'text-amber-400'
+              }`}
           >
             {wsConnected ? 'LIVE' : 'CONNECTING'}
           </span>
@@ -131,9 +143,6 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Sign Out</span>
             </button>
-            <span className="rounded-sm bg-surface-container px-1.5 py-0.5 font-mono text-[10px] text-tertiary">
-              IAM
-            </span>
           </div>
         </div>
       </div>

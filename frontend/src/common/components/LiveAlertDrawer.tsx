@@ -20,9 +20,9 @@ export function LiveAlertDrawer() {
 
   const handleFocusMap = (alert: WsAlertMessage) => {
     setFocusedMapTarget({
-      coordinates: [alert.coordinates.latitude, alert.coordinates.longitude],
+      coordinates: [alert.location.latitude, alert.location.longitude],
       zoom: 16,
-      label: `${alert.vehicle.vehicle_number} • ${alert.geofence.name}`,
+      label: `${alert.vehicle.vehicle_number} • ${alert.geofence.geofence_name}`,
     });
     setAlertDrawerOpen(false);
     navigate('/');
@@ -31,7 +31,7 @@ export function LiveAlertDrawer() {
   const handleOpenViolations = (alert: WsAlertMessage) => {
     setAlertDrawerOpen(false);
     navigate(
-      `/violations?vehicle_id=${encodeURIComponent(alert.vehicle.id)}&geofence_id=${encodeURIComponent(alert.geofence.id)}`,
+      `/violations?vehicle_id=${encodeURIComponent(alert.vehicle.vehicle_id)}&geofence_id=${encodeURIComponent(alert.geofence.geofence_id)}`,
     );
   };
 
@@ -71,7 +71,7 @@ export function LiveAlertDrawer() {
           ) : (
             liveAlerts.map((alert) => (
               <LiveAlertCard
-                key={`${alert.event_id}-${alert.recorded_at}`}
+                key={`${alert.event_id}-${alert.timestamp}`}
                 alert={alert}
                 onFocusMap={handleFocusMap}
                 onOpenViolations={handleOpenViolations}
