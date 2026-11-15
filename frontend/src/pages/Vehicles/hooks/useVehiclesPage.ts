@@ -1,16 +1,19 @@
 import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useFleetData } from '@/common/hooks/useFleetData';
+import { useVehiclesQuery } from '@/common/hooks/useFleetQueries';
+import { useHTTP } from '@/common/hooks/useHTTP';
 import type {
+  ApiResponse,
   EntityStatus,
   LatLonTuple,
   Vehicle,
+  VehicleLocationDetailResponse,
   VehicleLocationHistoryItem,
   VehicleType,
+  UpdateVehicleLocationResponse,
 } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
-import { createVehicle, getVehicleLocation, updateVehicleLocation } from '@/common/utils/apiServices';
 import { exportVehiclesCsv } from '@/pages/Vehicles/utils/vehicleExport';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -22,9 +25,10 @@ export type VehicleStatusFilter = 'all' | EntityStatus;
  * (with `409 DUPLICATE_VEHICLE` handling), GPS telemetry push, and breadcrumb history.
  */
 export function useVehiclesPage() {
-  useFleetData(true);
-  const vehicles = useAppStore((s) => s.vehicles);
-  const isLoading = useAppStore((s) => s.isLoadingFleet);
+  const { get, post } = useHTTP();
+  const { data: queryVehicles, isLoading } = useVehiclesQuery();
+  const storeVehicles = useAppStore((s) => s.vehicles);
+  const vehicles = queryVehicles ?? storeVehicles;
   const addVehicle = useAppStore((s) => s.addVehicle);
   const updateVehicleTelemetry = useAppStore((s) => s.updateVehicleTelemetry);
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
@@ -62,15 +66,21 @@ export function useVehiclesPage() {
   const loadBreadcrumbs = useCallback(async (vehicleId: string) => {
     setIsLoadingBreadcrumbs(true);
     try {
-      const res = await getVehicleLocation(vehicleId);
-      setRecentLocations(res.data.recent_locations ?? []);
+      const res = await get<ApiResponse<VehicleLocationDetailResponse>>(
+        `/vehicles/location/${vehicleId}`,
+      );
+      const locs =
+        (res as unknown as { recent_locations?: VehicleLocationHistoryItem[]; data?: { recent_locations?: VehicleLocationHistoryItem[] } })?.data?.recent_locations ??
+        (res as unknown as { recent_locations?: VehicleLocationHistoryItem[] })?.recent_locations ??
+        [];
+      setRecentLocations(locs);
     } catch (err) {
       setRecentLocations([]);
       toast.error(extractApiError(err, 'Unable to load location history.'));
     } finally {
       setIsLoadingBreadcrumbs(false);
     }
-  }, []);
+  }, [get]);
 
   useEffect(() => {
     if (selectedVehicleId) void loadBreadcrumbs(selectedVehicleId);
@@ -87,10 +97,15 @@ export function useVehiclesPage() {
       setDuplicateError(null);
       setIsSubmitting(true);
       try {
-        const res = await createVehicle({ ...input, status: 'active' });
-        addVehicle(res.data);
+        const res = await post<ApiResponse<Vehicle>>(
+          '/vehicles',
+          { ...input, status: 'active' },
+          { invalidateKeys: [['vehicles']] },
+        );
+        const created = (res as unknown as { data?: Vehicle })?.data ?? (res as unknown as Vehicle);
+        addVehicle(created);
         setIsRegisterOpen(false);
-        toast.success(`Registered vehicle ${res.data.vehicle_number}.`);
+        toast.success(`Registered vehicle ${created.vehicle_number}.`);
         return true;
       } catch (err) {
         if (axios.isAxiosError(err) && err.response?.status === 409) {
@@ -105,25 +120,30 @@ export function useVehiclesPage() {
         setIsSubmitting(false);
       }
     },
-    [addVehicle],
+    [addVehicle, post],
   );
 
   const handlePushGps = useCallback(
     async (vehicleId: string, lat: number, lon: number) => {
       setIsSubmitting(true);
       try {
-        const res = await updateVehicleLocation({
-          vehicle_id: vehicleId,
-          latitude: lat,
-          longitude: lon,
-          recorded_at: new Date().toISOString(),
-        });
+        const res = await post<ApiResponse<UpdateVehicleLocationResponse>>(
+          '/vehicles/location',
+          {
+            vehicle_id: vehicleId,
+            latitude: lat,
+            longitude: lon,
+            recorded_at: new Date().toISOString(),
+          },
+          { invalidateKeys: [['vehicles']] },
+        );
+        const telemetry = (res as unknown as { data?: UpdateVehicleLocationResponse })?.data ?? (res as unknown as UpdateVehicleLocationResponse);
         updateVehicleTelemetry(
           vehicleId,
-          res.data.latitude,
-          res.data.longitude,
-          res.data.recorded_at,
-          res.data.current_geofences ?? [],
+          telemetry.latitude,
+          telemetry.longitude,
+          telemetry.recorded_at,
+          telemetry.current_geofences ?? [],
         );
         await loadBreadcrumbs(vehicleId);
         toast.success('GPS position updated.');
@@ -133,7 +153,7 @@ export function useVehiclesPage() {
         setIsSubmitting(false);
       }
     },
-    [updateVehicleTelemetry, loadBreadcrumbs],
+    [updateVehicleTelemetry, loadBreadcrumbs, post],
   );
 
   const exportRosterCsv = useCallback(() => {
