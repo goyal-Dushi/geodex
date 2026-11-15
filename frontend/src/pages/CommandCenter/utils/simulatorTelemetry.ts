@@ -1,5 +1,11 @@
 import { toast } from 'sonner';
-import type { ApiResponse, Geofence, LatLonTuple, UpdateVehicleLocationResponse } from '@/common/types/api.types';
+import type {
+  ActiveGeofenceBadge,
+  ApiResponse,
+  Geofence,
+  LatLonTuple,
+  UpdateVehicleLocationResponse,
+} from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
 import { resolveRoadRoute } from '@/pages/CommandCenter/utils/routeInterpolation';
 import { useAppStore } from '@/store/useAppStore';
@@ -14,6 +20,38 @@ export interface DispatchStepOptions {
   restrictedZones: Geofence[];
   stepIndex: number;
   shouldContinue: () => boolean;
+}
+
+/**
+ * Normalizes a `/vehicles/location` response payload, falling back to the dispatched
+ * `[lat, lon]` waypoint and ISO timestamp if any field is missing from the envelope.
+ */
+export function extractTelemetryFix(
+  response: unknown,
+  fallbackPoint: LatLonTuple,
+  fallbackIso: string,
+): {
+  latitude: number;
+  longitude: number;
+  recordedAt: string;
+  currentGeofences: ActiveGeofenceBadge[];
+} {
+  const telemetry =
+    (response as { data?: Partial<UpdateVehicleLocationResponse> })?.data ??
+    (response as Partial<UpdateVehicleLocationResponse>);
+
+  return {
+    latitude:
+      typeof telemetry?.latitude === 'number' && Number.isFinite(telemetry.latitude)
+        ? telemetry.latitude
+        : fallbackPoint[0],
+    longitude:
+      typeof telemetry?.longitude === 'number' && Number.isFinite(telemetry.longitude)
+        ? telemetry.longitude
+        : fallbackPoint[1],
+    recordedAt: telemetry?.recorded_at || fallbackIso,
+    currentGeofences: telemetry?.current_geofences ?? [],
+  };
 }
 
 /**
@@ -71,16 +109,14 @@ export async function dispatchSimulationStep({
           recorded_at: now,
         },
       );
-      const telemetry =
-        (res as unknown as { data?: UpdateVehicleLocationResponse })?.data ??
-        (res as unknown as UpdateVehicleLocationResponse);
+      const fix = extractTelemetryFix(res, point, now);
 
       useAppStore.getState().updateVehicleTelemetry(
         vehicle.id,
-        telemetry.latitude,
-        telemetry.longitude,
-        telemetry.recorded_at,
-        telemetry.current_geofences ?? [],
+        fix.latitude,
+        fix.longitude,
+        fix.recordedAt,
+        fix.currentGeofences,
       );
     } catch (err) {
       toast.error(extractApiError(err, `Telemetry failed for ${vehicle.vehicle_number}`));

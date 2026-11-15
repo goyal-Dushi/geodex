@@ -2,10 +2,11 @@ import axios from 'axios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { useFleetData } from '@/common/hooks/useFleetData';
-import type { AlertEventType, AlertRule } from '@/common/types/api.types';
+import { useAlertRulesQuery, useGeofencesQuery, useVehiclesQuery } from '@/common/hooks/useFleetQueries';
+import { useHTTP } from '@/common/hooks/useHTTP';
+import type { AlertEventType, AlertRule, ApiResponse } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
-import { configureAlertRule, deleteAlertRule, updateAlertRule } from '@/common/utils/apiServices';
+import { normalizeAlertRule } from '@/common/utils/querySync';
 import { useAppStore } from '@/store/useAppStore';
 
 export type VehicleScopeMode = 'all' | 'specific';
@@ -19,12 +20,17 @@ export type VehicleScopeMode = 'all' | 'specific';
  * // Supports both global rules (`vehicle_id: null`) and per-vehicle alert bindings.
  */
 export function useAlertRulesPage() {
-  useFleetData(true);
+  const { post, put, delete: del } = useHTTP();
+  const { data: queryAlerts, isLoading } = useAlertRulesQuery();
+  const { data: queryGeofences } = useGeofencesQuery();
+  const { data: queryVehicles } = useVehiclesQuery();
   const [searchParams] = useSearchParams();
-  const geofences = useAppStore((s) => s.geofences);
-  const vehicles = useAppStore((s) => s.vehicles);
-  const alertRules = useAppStore((s) => s.alertRules);
-  const isLoading = useAppStore((s) => s.isLoadingFleet);
+  const storeGeofences = useAppStore((s) => s.geofences);
+  const storeVehicles = useAppStore((s) => s.vehicles);
+  const storeAlertRules = useAppStore((s) => s.alertRules);
+  const geofences = queryGeofences ?? storeGeofences;
+  const vehicles = queryVehicles ?? storeVehicles;
+  const alertRules = queryAlerts ?? storeAlertRules;
   const addAlertRule = useAppStore((s) => s.addAlertRule);
   const updateAlertRuleLocal = useAppStore((s) => s.updateAlertRuleLocal);
   const removeAlertRuleLocal = useAppStore((s) => s.removeAlertRuleLocal);
@@ -93,9 +99,21 @@ export function useAlertRulesPage() {
     setIsSubmitting(true);
     try {
       if (editingRule) {
+        const ruleId = editingRule.id || editingRule.alert_id;
+        if (!ruleId) {
+          toast.error('Alert rule identifier is missing.');
+          return;
+        }
         try {
-          const res = await updateAlertRule(editingRule.id, payload);
-          updateAlertRuleLocal(res.data);
+          const res = await put<ApiResponse<AlertRule>>(
+            `/alerts/${ruleId}`,
+            payload,
+            { invalidateKeys: [['alertRules']] },
+          );
+          const rawUpdated =
+            (res as unknown as { data?: AlertRule })?.data ?? (res as unknown as AlertRule);
+          const updated = normalizeAlertRule({ ...rawUpdated, id: rawUpdated.id || ruleId });
+          updateAlertRuleLocal(updated);
           toast.success('Alert rule updated.');
           resetBuilder();
         } catch (err) {
@@ -104,6 +122,7 @@ export function useAlertRulesPage() {
             const vh = vehicles.find((v) => v.id === vehicleId);
             updateAlertRuleLocal({
               ...editingRule,
+              id: ruleId,
               ...payload,
               geofence_name: gf?.name ?? editingRule.geofence_name,
               geofence_category: gf?.category ?? editingRule.geofence_category,
@@ -116,8 +135,14 @@ export function useAlertRulesPage() {
           }
         }
       } else {
-        const res = await configureAlertRule(payload);
-        addAlertRule(res.data);
+        const res = await post<ApiResponse<AlertRule>>(
+          '/alerts/configure',
+          payload,
+          { invalidateKeys: [['alertRules']] },
+        );
+        const rawConfigured =
+          (res as unknown as { data?: AlertRule })?.data ?? (res as unknown as AlertRule);
+        addAlertRule(normalizeAlertRule(rawConfigured));
         toast.success('Alert rule configured.');
         resetBuilder();
       }
@@ -126,29 +151,24 @@ export function useAlertRulesPage() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [
-    geofenceId,
-    scopeMode,
-    vehicleId,
-    eventType,
-    editingRule,
-    geofences,
-    vehicles,
-    addAlertRule,
-    updateAlertRuleLocal,
-    resetBuilder,
-  ]);
+  }, [geofenceId, scopeMode, vehicleId, eventType, editingRule, geofences, vehicles, addAlertRule, updateAlertRuleLocal, resetBuilder, post, put]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
+    const targetId = deleteTarget.id || deleteTarget.alert_id;
+    if (!targetId) {
+      toast.error('Alert rule identifier is missing.');
+      setDeleteTarget(null);
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await deleteAlertRule(deleteTarget.id);
-      removeAlertRuleLocal(deleteTarget.id);
+      await del(`/alerts/${targetId}`, { invalidateKeys: [['alertRules']] });
+      removeAlertRuleLocal(targetId);
       toast.success('Alert rule deleted.');
     } catch (err) {
       if (axios.isAxiosError(err) && (err.response?.status === 404 || err.response?.status === 405)) {
-        removeAlertRuleLocal(deleteTarget.id);
+        removeAlertRuleLocal(targetId);
         toast.warning('Removed in local session only — implement DELETE /alerts/{id} on backend.');
       } else {
         toast.error(extractApiError(err, 'Failed to delete alert rule.'));
@@ -157,30 +177,12 @@ export function useAlertRulesPage() {
       setIsSubmitting(false);
       setDeleteTarget(null);
     }
-  }, [deleteTarget, removeAlertRuleLocal]);
+  }, [deleteTarget, removeAlertRuleLocal, del]);
 
   return {
-    geofences,
-    vehicles,
-    filteredRules,
-    isLoading,
-    geofenceId,
-    setGeofenceId,
-    scopeMode,
-    setScopeMode,
-    vehicleId,
-    setVehicleId,
-    eventType,
-    setEventType,
-    editingRule,
-    deleteTarget,
-    setDeleteTarget,
-    searchQuery,
-    setSearchQuery,
-    isSubmitting,
-    startEdit,
-    resetBuilder,
-    submitRule,
-    confirmDelete,
+    geofences, vehicles, filteredRules, isLoading, geofenceId, setGeofenceId,
+    scopeMode, setScopeMode, vehicleId, setVehicleId, eventType, setEventType,
+    editingRule, deleteTarget, setDeleteTarget, searchQuery, setSearchQuery,
+    isSubmitting, startEdit, resetBuilder, submitRule, confirmDelete,
   };
 }

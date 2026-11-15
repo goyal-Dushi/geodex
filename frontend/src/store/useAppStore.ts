@@ -8,6 +8,8 @@ import type {
   VehicleSimulationRoute,
   WsAlertMessage,
 } from '@/common/types/api.types';
+import { queryClient } from '@/common/utils/queryClient';
+import { applyVehicleTelemetryToList } from '@/common/utils/querySync';
 
 /** Shared application telemetry, WebSocket stream, cached fleet entities, and simulation state. */
 interface AppState {
@@ -23,6 +25,7 @@ interface AppState {
   vehicles: Vehicle[];
   alertRules: AlertRule[];
   isLoadingFleet: boolean;
+  isFleetLoaded: boolean;
   fleetError: string | null;
 
   setLastTimeNs: (timeNs: string) => void;
@@ -51,6 +54,7 @@ interface AppState {
   updateAlertRuleLocal: (rule: AlertRule) => void;
   removeAlertRuleLocal: (ruleId: string) => void;
   setLoadingFleet: (loading: boolean) => void;
+  setFleetLoaded: (loaded: boolean) => void;
   setFleetError: (error: string | null) => void;
   resetAppData: () => void;
 }
@@ -64,6 +68,7 @@ const INITIAL_RESET_STATE = {
   geofences: [] as Geofence[],
   vehicles: [] as Vehicle[],
   alertRules: [] as AlertRule[],
+  isFleetLoaded: false,
   fleetError: null as string | null,
 };
 
@@ -81,10 +86,15 @@ export const useAppStore = create<AppState>((set) => ({
   setLastTimeNs: (lastTimeNs) => set({ lastTimeNs }),
   setWsConnected: (wsConnected) => set({ wsConnected }),
   pushLiveAlert: (alert) =>
-    set((s) => ({
-      liveAlerts: [alert, ...s.liveAlerts].slice(0, 100),
-      unreadAlertCount: s.isAlertDrawerOpen ? 0 : s.unreadAlertCount + 1,
-    })),
+    set((s) => {
+      if (s.liveAlerts.some((existing) => existing.event_id === alert.event_id)) {
+        return s;
+      }
+      return {
+        liveAlerts: [alert, ...s.liveAlerts].slice(0, 100),
+        unreadAlertCount: s.isAlertDrawerOpen ? 0 : s.unreadAlertCount + 1,
+      };
+    }),
   markAlertsRead: () => set({ unreadAlertCount: 0 }),
   setAlertDrawerOpen: (isAlertDrawerOpen) =>
     set((s) => ({ isAlertDrawerOpen, unreadAlertCount: isAlertDrawerOpen ? 0 : s.unreadAlertCount })),
@@ -137,13 +147,20 @@ export const useAppStore = create<AppState>((set) => ({
           : s.simulationRoutes,
     })),
   updateVehicleTelemetry: (vehicleId, lat, lon, recordedAt, activeGeofences) =>
-    set((s) => ({
-      vehicles: s.vehicles.map((v) =>
-        v.id === vehicleId
-          ? { ...v, last_latitude: lat, last_longitude: lon, last_updated_at: recordedAt, active_geofences: activeGeofences }
-          : v,
-      ),
-    })),
+    set((s) => {
+      const vehicles = applyVehicleTelemetryToList(
+        s.vehicles,
+        vehicleId,
+        lat,
+        lon,
+        recordedAt,
+        activeGeofences,
+      );
+      queryClient.setQueryData<Vehicle[]>(['vehicles'], (prev) =>
+        prev ? vehicles : prev,
+      );
+      return { vehicles };
+    }),
 
   setAlertRules: (alertRules) => set({ alertRules }),
   addAlertRule: (rule) => set((s) => ({ alertRules: [rule, ...s.alertRules] })),
@@ -153,6 +170,7 @@ export const useAppStore = create<AppState>((set) => ({
     set((s) => ({ alertRules: s.alertRules.filter((r) => r.id !== id) })),
 
   setLoadingFleet: (isLoadingFleet) => set({ isLoadingFleet }),
+  setFleetLoaded: (isFleetLoaded) => set({ isFleetLoaded }),
   setFleetError: (fleetError) => set({ fleetError }),
   resetAppData: () => set(INITIAL_RESET_STATE),
 }));

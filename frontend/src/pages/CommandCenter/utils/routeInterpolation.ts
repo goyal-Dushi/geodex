@@ -1,4 +1,8 @@
-import type { Geofence, LatLonTuple } from '@/common/types/api.types';
+import type {
+  Geofence,
+  LatLonTuple,
+  VehicleSimulationRoute,
+} from '@/common/types/api.types';
 import {
   computeDetourVertex,
   polylineIntersectsPolygon,
@@ -157,5 +161,27 @@ export function generateRouteWaypoints(
     autoDeflectBlockers,
     allRestrictedZones,
     useRoadRouteStore.getState().roadPaths,
+  );
+}
+
+/**
+ * Selects which vehicle simulation routes should be rendered on the Command Center map:
+ * the single selected vehicle's route, or all configured routes when Target Scope is `'all'`.
+ *
+ * @example
+ * const visible = selectVisibleSimulationRoutes(selectedVehicleId, simulationRoutes);
+ */
+export function selectVisibleSimulationRoutes(
+  selectedVehicleId: string | null,
+  simulationRoutes: Record<string, VehicleSimulationRoute>,
+): Array<[string, VehicleSimulationRoute]> {
+  if (selectedVehicleId) {
+    const selected = simulationRoutes[selectedVehicleId];
+    return selected && (selected.start || selected.end)
+      ? [[selectedVehicleId, selected]]
+      : [];
+  }
+  return Object.entries(simulationRoutes).filter(([, route]) =>
+    Boolean(route.start && route.end),
   );
 }

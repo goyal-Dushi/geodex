@@ -69,7 +69,7 @@ export function AlertRulesTable({
             </thead>
             <tbody className="divide-y divide-surface-stroke/60">
               {rules.map((rule) => (
-                <tr key={rule.id} className="hover:bg-surface-hover/50">
+                <tr key={rule.id || rule.alert_id} className="hover:bg-surface-hover/50">
                   <td className="px-3.5 py-3">
                     <p className="font-medium text-text-primary">
                       {rule.geofence_name ?? rule.geofence_id}

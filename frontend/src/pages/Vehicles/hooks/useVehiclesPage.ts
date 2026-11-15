@@ -14,7 +14,9 @@ import type {
   UpdateVehicleLocationResponse,
 } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
+import { resolveLiveCollection } from '@/common/utils/querySync';
 import { exportVehiclesCsv } from '@/pages/Vehicles/utils/vehicleExport';
+import { filterVehicles } from '@/pages/Vehicles/utils/vehicleFilters';
 import { useAppStore } from '@/store/useAppStore';
 
 export type VehicleTypeFilter = 'all' | VehicleType;
@@ -26,9 +28,9 @@ export type VehicleStatusFilter = 'all' | EntityStatus;
  */
 export function useVehiclesPage() {
   const { get, post } = useHTTP();
-  const { data: queryVehicles, isLoading } = useVehiclesQuery();
+  const { data: queryVehicles, isLoading, isSuccess: isVehiclesLoaded } = useVehiclesQuery();
   const storeVehicles = useAppStore((s) => s.vehicles);
-  const vehicles = queryVehicles ?? storeVehicles;
+  const vehicles = resolveLiveCollection(isVehiclesLoaded, storeVehicles, queryVehicles);
   const addVehicle = useAppStore((s) => s.addVehicle);
   const updateVehicleTelemetry = useAppStore((s) => s.updateVehicleTelemetry);
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
@@ -44,19 +46,10 @@ export function useVehiclesPage() {
   const [duplicateError, setDuplicateError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const filteredVehicles = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return vehicles.filter((v) => {
-      if (typeFilter !== 'all' && v.vehicle_type !== typeFilter) return false;
-      if (statusFilter !== 'all' && v.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        v.vehicle_number.toLowerCase().includes(q) ||
-        v.driver_name.toLowerCase().includes(q) ||
-        v.phone.toLowerCase().includes(q)
-      );
-    });
-  }, [vehicles, searchQuery, typeFilter, statusFilter]);
+  const filteredVehicles = useMemo(
+    () => filterVehicles(vehicles, typeFilter, statusFilter, searchQuery),
+    [vehicles, searchQuery, typeFilter, statusFilter],
+  );
 
   const selectedVehicle: Vehicle | null = useMemo(
     () => vehicles.find((v) => v.id === selectedVehicleId) ?? null,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useGeofencesQuery, useVehiclesQuery } from '@/common/hooks/useFleetQueries';
 import type { LatLonTuple, MapMode, WsAlertMessage } from '@/common/types/api.types';
+import { resolveLiveCollection } from '@/common/utils/querySync';
 import { CommandMapCanvas } from '@/pages/CommandCenter/components/CommandMapCanvas';
 import { LiveTelemetryDock } from '@/pages/CommandCenter/components/LiveTelemetryDock';
 import { MapModeToolbar } from '@/pages/CommandCenter/components/MapModeToolbar';
@@ -17,13 +18,13 @@ import { useAppStore } from '@/store/useAppStore';
  * Optimizes render performance via memoized selectors, callbacks, and decoupled alert streams.
  */
 export function CommandCenterPage() {
-  const { data: queryGeofences } = useGeofencesQuery();
-  const { data: queryVehicles } = useVehiclesQuery();
+  const { data: queryGeofences, isSuccess: isGeofencesLoaded } = useGeofencesQuery();
+  const { data: queryVehicles, isSuccess: isVehiclesLoaded } = useVehiclesQuery();
 
   const storeGeofences = useAppStore((s) => s.geofences);
   const storeVehicles = useAppStore((s) => s.vehicles);
-  const geofences = queryGeofences ?? storeGeofences;
-  const vehicles = queryVehicles ?? storeVehicles;
+  const geofences = resolveLiveCollection(isGeofencesLoaded, storeGeofences, queryGeofences);
+  const vehicles = resolveLiveCollection(isVehiclesLoaded, storeVehicles, queryVehicles);
 
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
   const setFocusedMapTarget = useAppStore((s) => s.setFocusedMapTarget);
@@ -57,9 +58,9 @@ export function CommandCenterPage() {
   const handleInspectAlert = useCallback(
     (alert: WsAlertMessage) => {
       setFocusedMapTarget({
-        coordinates: [alert.coordinates.latitude, alert.coordinates.longitude],
+        coordinates: [alert.location.latitude, alert.location.longitude],
         zoom: 15,
-        label: alert.geofence.name,
+        label: alert.geofence.geofence_name,
       });
     },
     [setFocusedMapTarget],

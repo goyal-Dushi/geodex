@@ -36,10 +36,12 @@ export function ViolationsPage() {
           startDate={page.startDate}
           endDate={page.endDate}
           hasRecords={page.violations.length > 0}
-          onChangeVehicle={page.updateVehicleFilter}
-          onChangeGeofence={page.updateGeofenceFilter}
+          isLoading={page.isLoading}
+          onChangeVehicle={page.setVehicleId}
+          onChangeGeofence={page.setGeofenceId}
           onChangeStartDate={page.setStartDate}
           onChangeEndDate={page.setEndDate}
+          onApplyFilters={page.applyFilters}
           onClear={page.clearFilters}
           onExportCsv={() => exportViolationsAsCsv(page.violations)}
           onExportJson={() => exportViolationsAsJson(page.violations)}

@@ -46,6 +46,7 @@ export interface UpdateVehicleLocationRequest {
   latitude: number;
   longitude: number;
   recorded_at?: string;
+  timestamp?: string;
 }
 
 /** Boundary transition generated when a vehicle enters or exits a geofence. */

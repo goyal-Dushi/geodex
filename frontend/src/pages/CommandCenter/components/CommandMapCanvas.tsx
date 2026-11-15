@@ -10,6 +10,7 @@ import { MapFocusController } from '@/pages/CommandCenter/components/MapFocusCon
 import { MapModeController } from '@/pages/CommandCenter/components/MapModeController';
 import { RouteOverlay } from '@/pages/CommandCenter/components/RouteOverlay';
 import { VehicleMarker } from '@/pages/CommandCenter/components/VehicleMarker';
+import { selectVisibleSimulationRoutes } from '@/pages/CommandCenter/utils/routeInterpolation';
 import { useAppStore } from '@/store/useAppStore';
 
 interface CommandMapCanvasProps {
@@ -48,7 +49,7 @@ export const CommandMapCanvas = memo(function CommandMapCanvas({
   onPolygonDrawn,
 }: CommandMapCanvasProps) {
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
-  const activeRoute = selectedVehicleId ? simulationRoutes[selectedVehicleId] : null;
+  const visibleRoutes = selectVisibleSimulationRoutes(selectedVehicleId, simulationRoutes);
 
   return (
     <MapContainer
@@ -81,14 +82,15 @@ export const CommandMapCanvas = memo(function CommandMapCanvas({
         />
       )}
 
-      {activeRoute && (
+      {visibleRoutes.map(([vehicleId, route]) => (
         <RouteOverlay
-          start={activeRoute.start}
-          end={activeRoute.end}
+          key={vehicleId}
+          start={route.start}
+          end={route.end}
           activeDeflectors={activeDeflectors}
           restrictedZones={restrictedZones}
         />
-      )}
+      ))}
 
       {vehicles.map((vehicle) => (
         <VehicleMarker
