@@ -93,3 +93,28 @@ func respondModelError(w http.ResponseWriter, r *http.Request, err error) {
 		views.WriteError(w, r, http.StatusInternalServerError, "internal server error")
 	}
 }
+
+// respondCodedModelError maps model errors to HTTP status codes with an explicit "code"
+// attribute in the response envelope, matching the contract for missing mutation endpoints in MISSING_API.md.
+// Node.js comparison: Express error middleware formatting { status: "error", code: "NOT_FOUND", error: ... }.
+func respondCodedModelError(w http.ResponseWriter, r *http.Request, err error) {
+	var vErr *models.ValidationError
+	switch {
+	case errors.As(err, &vErr):
+		code := vErr.Code
+		if code == "" {
+			code = "VALIDATION_ERROR"
+		}
+		views.WriteErrorWithCode(w, r, http.StatusBadRequest, code, vErr.Message)
+
+	case errors.Is(err, models.ErrNotFound):
+		views.WriteErrorWithCode(w, r, http.StatusNotFound, "NOT_FOUND", err.Error())
+
+	case errors.Is(err, models.ErrConflict):
+		views.WriteErrorWithCode(w, r, http.StatusConflict, "CONFLICT", err.Error())
+
+	default:
+		log.Printf("internal error on %s %s: %v", r.Method, r.URL.Path, err)
+		views.WriteErrorWithCode(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "internal server error")
+	}
+}
