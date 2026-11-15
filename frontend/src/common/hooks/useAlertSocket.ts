@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import type { WsAlertMessage } from '@/common/types/api.types';
+import { normalizeWsAlertMessage } from '@/common/utils/wsAlertNormalizer';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -55,32 +55,41 @@ export function useAlertSocket(): void {
 
       socket.onopen = () => {
         retryDelayRef.current = 1000;
+        useAppStore.getState().setWsConnected(true);
       };
 
       socket.onmessage = (event: MessageEvent<string>) => {
         try {
-          const msg = JSON.parse(event.data) as WsAlertMessage;
-          if (msg.time_ns) {
-            useAppStore.getState().setLastTimeNs(msg.time_ns);
+          const parsed = JSON.parse(event.data) as {
+            type?: unknown;
+            time_ns?: unknown;
+          };
+          if (typeof parsed?.time_ns === 'string' && parsed.time_ns) {
+            useAppStore.getState().setLastTimeNs(parsed.time_ns);
           }
 
-          if (msg.type === 'CONNECTION_ACK') {
+          if (parsed?.type === 'CONNECTION_ACK') {
             useAppStore.getState().setWsConnected(true);
             return;
           }
 
-          if (msg.type === 'GEOFENCE_ALERT') {
-            useAppStore.getState().pushLiveAlert(msg);
-            const title = `${msg.vehicle.vehicle_number} ${msg.event_type === 'entry' ? 'entered' : 'exited'} ${msg.geofence.name}`;
-            if (msg.geofence.category === 'restricted_zone' || msg.severity === 'critical') {
-              toast.error(title, {
-                description: `Critical restricted-zone ${msg.event_type} alert`,
-              });
-            } else {
-              toast.info(title, {
-                description: `Geofence ${msg.event_type} event logged`,
-              });
-            }
+          if (parsed?.type === 'PING') {
+            return;
+          }
+
+          const alert = normalizeWsAlertMessage(parsed);
+          if (!alert) return;
+
+          useAppStore.getState().pushLiveAlert(alert);
+          const title = `${alert.vehicle.vehicle_number} ${alert.event_type === 'entry' ? 'entered' : 'exited'} ${alert.geofence.geofence_name}`;
+          if (alert.geofence.category === 'restricted_zone' || alert.severity === 'critical') {
+            toast.error(title, {
+              description: `Critical restricted-zone ${alert.event_type} alert`,
+            });
+          } else {
+            toast.info(title, {
+              description: `Geofence ${alert.event_type} event logged`,
+            });
           }
         } catch {
           // Ignore malformed frames

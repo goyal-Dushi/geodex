@@ -73,7 +73,9 @@ export const LiveTelemetryDock = memo(function LiveTelemetryDock({
                   key={alert.event_id}
                   alert={alert}
                   onFocusMap={onInspectAlert}
-                  onOpenViolations={(a) => navigate(`/violations?vehicle_id=${a.vehicle.id}`)}
+                  onOpenViolations={(a) =>
+                    navigate(`/violations?vehicle_id=${encodeURIComponent(a.vehicle.vehicle_id)}`)
+                  }
                 />
               ))}
             </div>

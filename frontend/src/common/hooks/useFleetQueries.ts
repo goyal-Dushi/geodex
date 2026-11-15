@@ -6,6 +6,7 @@ import type {
   Geofence,
   Vehicle,
 } from '@/common/types/api.types';
+import { normalizeAlertRule } from '@/common/utils/querySync';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -81,11 +82,12 @@ export function useAlertRulesQuery() {
         '/alerts',
         { skipCache: true },
       );
-      const list =
+      const rawList =
         (res as unknown as { alerts?: AlertRule[]; data?: { alerts?: AlertRule[] } })?.data
           ?.alerts ??
         (res as unknown as { alerts?: AlertRule[] })?.alerts ??
         [];
+      const list = rawList.map(normalizeAlertRule);
       setAlertRules(list);
       return list;
     },

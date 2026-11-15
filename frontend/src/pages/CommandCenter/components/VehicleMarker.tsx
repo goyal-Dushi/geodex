@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import L from 'leaflet';
 import { Marker, Popup, Tooltip } from 'react-leaflet';
 import type { Vehicle } from '@/common/types/api.types';
@@ -29,13 +30,16 @@ function createVehicleIcon(isRestricted: boolean, isSelected: boolean): L.DivIco
  * hover label, and detailed popup showing driver, GPS coordinates, and occupied geofences.
  */
 export function VehicleMarker({ vehicle, isSelected, onSelect }: VehicleMarkerProps) {
+  const activeZones = vehicle.active_geofences ?? [];
+  const inRestricted = activeZones.some((z) => z.category === 'restricted_zone');
+  const icon = useMemo(
+    () => createVehicleIcon(inRestricted, isSelected),
+    [inRestricted, isSelected],
+  );
+
   if (vehicle.last_latitude === null || vehicle.last_longitude === null) {
     return null;
   }
-
-  const activeZones = vehicle.active_geofences ?? [];
-  const inRestricted = activeZones.some((z) => z.category === 'restricted_zone');
-  const icon = createVehicleIcon(inRestricted, isSelected);
 
   return (
     <Marker
