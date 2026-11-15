@@ -109,6 +109,11 @@ dialog::backdrop {
   font-family: var(--font-sans);
 }
 
+/* Dark basemap filter for keyless OpenStreetMap tiles */
+.dark-map-tiles {
+  filter: brightness(0.65) invert(1) contrast(2.5) hue-rotate(200deg) saturate(0.35);
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: rgba(17, 24, 39, 0.94);
@@ -119,4 +124,34 @@ dialog::backdrop {
 
 .leaflet-popup-close-button {
   color: #9CA3AF !important;
+}
+
+/* Leaflet zoom controls dark theme styling */
+.leaflet-bar {
+  border: 1px solid #1F2937 !important;
+  border-radius: 0.5rem !important;
+  overflow: hidden !important;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4) !important;
+}
+
+.leaflet-bar a {
+  background-color: rgba(17, 24, 39, 0.92) !important;
+  color: #dce2f7 !important;
+  border-bottom: 1px solid #1F2937 !important;
+  backdrop-filter: blur(8px) !important;
+  transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+.leaflet-bar a:last-child {
+  border-bottom: none !important;
+}
+
+.leaflet-bar a:hover {
+  background-color: #232a3a !important;
+  color: #c0c1ff !important;
+}
+
+.leaflet-bar a.leaflet-disabled {
+  background-color: rgba(17, 24, 39, 0.5) !important;
+  color: #464554 !important;
 }
