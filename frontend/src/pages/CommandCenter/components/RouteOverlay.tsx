@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import { Marker, Polyline, Tooltip } from 'react-leaflet';
 import type { Geofence, LatLonTuple } from '@/common/types/api.types';
-import { generateRouteWaypoints } from '@/pages/CommandCenter/utils/routeInterpolation';
+import { useResolvedRoute } from '@/pages/CommandCenter/hooks/useResolvedRoute';
 
 interface RouteOverlayProps {
   start: LatLonTuple | null;
@@ -33,10 +33,12 @@ export function RouteOverlay({
   const startIcon = makeEndpointIcon('S', '#4edea3');
   const endIcon = makeEndpointIcon('E', '#c0c1ff');
 
-  const routeInfo =
-    start && end
-      ? generateRouteWaypoints(start, end, 20, activeDeflectors, restrictedZones)
-      : null;
+  const { routeInfo, isRouting } = useResolvedRoute(
+    start,
+    end,
+    activeDeflectors,
+    restrictedZones,
+  );
 
   const hasUndeflectedBreach =
     routeInfo !== null &&
@@ -63,12 +65,12 @@ export function RouteOverlay({
 
       {routeInfo && (
         <Polyline
-          positions={routeInfo.waypoints}
+          positions={routeInfo.displayPath}
           pathOptions={{
             color: hasUndeflectedBreach ? '#EF4444' : '#6366F1',
-            weight: 3,
-            dashArray: '8 6',
-            opacity: 0.9,
+            weight: routeInfo.isRoadRouted ? 4 : 3,
+            dashArray: routeInfo.isRoadRouted ? undefined : '8 6',
+            opacity: isRouting && !routeInfo.isRoadRouted ? 0.45 : 0.9,
           }}
         />
       )}

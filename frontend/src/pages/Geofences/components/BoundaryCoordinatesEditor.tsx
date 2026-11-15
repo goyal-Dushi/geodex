@@ -89,7 +89,13 @@ export function BoundaryCoordinatesEditor({
           </button>
           <button
             type="button"
-            onClick={() => onChange([...coordinates, [28.567, 77.321]])}
+            onClick={() => {
+              const last = coordinates[coordinates.length - 1];
+              const nextPt: LatLonTuple = last
+                ? [Number((last[0] + 0.003).toFixed(6)), Number((last[1] + 0.003).toFixed(6))]
+                : [28.567, 77.321];
+              onChange([...coordinates, nextPt]);
+            }}
             className="inline-flex items-center gap-1 rounded border border-surface-stroke bg-bg-primary px-2 py-1 text-[11px] text-text-primary hover:bg-surface-hover"
           >
             <Plus className="h-3 w-3" aria-hidden="true" />
@@ -120,7 +126,7 @@ export function BoundaryCoordinatesEditor({
       <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
         {coordinates.length === 0 ? (
           <p className="py-2 text-[11px] text-text-muted">
-            Click on the preview map above or press + Point to trace vertices.
+            Press + Point to add vertices, then drag handles on the preview map to shape the zone.
           </p>
         ) : (
           coordinates.map((pt, idx) => (
@@ -159,9 +165,8 @@ export function BoundaryCoordinatesEditor({
         {checkItems.map((c) => (
           <span
             key={c.key}
-            className={`inline-flex items-center gap-1 text-[11px] ${
-              c.ok ? 'text-accent-emerald' : 'text-text-muted'
-            }`}
+            className={`inline-flex items-center gap-1 text-[11px] ${c.ok ? 'text-accent-emerald' : 'text-text-muted'
+              }`}
           >
             {c.ok ? <CheckCircle2 className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
             {c.label}

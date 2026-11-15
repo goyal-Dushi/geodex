@@ -1,29 +1,30 @@
+import { memo } from 'react';
 import { ChevronDown, ChevronUp, Radio } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '@/common/components/EmptyState';
 import { LiveAlertCard } from '@/common/components/LiveAlertCard';
 import type { WsAlertMessage } from '@/common/types/api.types';
+import { useAppStore } from '@/store/useAppStore';
 
 interface LiveTelemetryDockProps {
   minimized: boolean;
   onToggleMinimize: () => void;
-  liveAlerts: WsAlertMessage[];
-  wsConnected: boolean;
   onInspectAlert: (alert: WsAlertMessage) => void;
 }
 
 /**
  * Floating bottom-right HUD displaying strictly the 5 most recent real-time alerts
  * (`liveAlerts.slice(0, 5)`), or an explicit `"No data available"` empty state.
+ * Subscribes to alerts independently to avoid re-rendering the parent Command Center canvas.
  */
-export function LiveTelemetryDock({
+export const LiveTelemetryDock = memo(function LiveTelemetryDock({
   minimized,
   onToggleMinimize,
-  liveAlerts,
-  wsConnected,
   onInspectAlert,
 }: LiveTelemetryDockProps) {
   const navigate = useNavigate();
+  const liveAlerts = useAppStore((s) => s.liveAlerts);
+  const wsConnected = useAppStore((s) => s.wsConnected);
   const recentFive = liveAlerts.slice(0, 5);
 
   return (
@@ -81,4 +82,4 @@ export function LiveTelemetryDock({
       )}
     </section>
   );
-}
+});

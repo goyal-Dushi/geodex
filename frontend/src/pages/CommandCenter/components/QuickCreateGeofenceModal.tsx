@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import type { GeofenceCategory, LatLonTuple } from '@/common/types/api.types';
+import { useHTTP } from '@/common/hooks/useHTTP';
+import type { ApiResponse, Geofence, GeofenceCategory, LatLonTuple } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
-import { createGeofence } from '@/common/utils/apiServices';
 import { autoClosePolygon, validatePolygonCoordinates } from '@/common/utils/polygonValidation';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -17,6 +17,7 @@ interface QuickCreateGeofenceModalProps {
  * Auto-closes `[lat, lon][]` coordinates, validates polygon geometry, and posts to `POST /geofences`.
  */
 export function QuickCreateGeofenceModal({ coordinates, onClose }: QuickCreateGeofenceModalProps) {
+  const { post } = useHTTP();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const addGeofence = useAppStore((s) => s.addGeofence);
@@ -42,15 +43,21 @@ export function QuickCreateGeofenceModal({ coordinates, onClose }: QuickCreateGe
     if (!validation.valid || !name.trim()) return;
     setIsSubmitting(true);
     try {
-      const res = await createGeofence({
-        name: name.trim(),
-        description: description.trim() || undefined,
-        category,
-        coordinates: closedCoords,
-        status: 'active',
-      });
-      addGeofence(res.data);
-      toast.success(`Geofence "${res.data.name}" created.`);
+      const res = await post<ApiResponse<Geofence>>(
+        '/geofences',
+        {
+          name: name.trim(),
+          description: description.trim() || undefined,
+          category,
+          coordinates: closedCoords,
+          status: 'active',
+        },
+        { invalidateKeys: [['geofences']] },
+      );
+      const created =
+        (res as unknown as { data?: Geofence })?.data ?? (res as unknown as Geofence);
+      addGeofence(created);
+      toast.success(`Geofence "${created.name}" created.`);
       setName('');
       setDescription('');
       onClose();

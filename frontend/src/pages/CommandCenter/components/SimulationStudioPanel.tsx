@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Minimize2, ShieldAlert } from 'lucide-react';
 import { CategoryBadge } from '@/common/components/CategoryBadge';
 import { EmptyState } from '@/common/components/EmptyState';
@@ -5,10 +6,15 @@ import type { Geofence, LatLonTuple, MapMode, Vehicle } from '@/common/types/api
 import { SimulationMinimizedBar } from '@/pages/CommandCenter/components/SimulationMinimizedBar';
 import { SimulationPlaybackControls } from '@/pages/CommandCenter/components/SimulationPlaybackControls';
 import { SimulationRouteControls } from '@/pages/CommandCenter/components/SimulationRouteControls';
-import type { PlaybackSpeed } from '@/pages/CommandCenter/hooks/useVehicleSimulator';
+import type { useVehicleSimulator } from '@/pages/CommandCenter/hooks/useVehicleSimulator';
 import { useAppStore } from '@/store/useAppStore';
 
-interface SimulationStudioPanelProps {
+type SimulatorControlsSlice = Pick<
+  ReturnType<typeof useVehicleSimulator>,
+  'isRunning' | 'currentStep' | 'totalSteps' | 'speed' | 'setSpeed' | 'start' | 'pause' | 'reset'
+>;
+
+interface SimulationStudioPanelProps extends SimulatorControlsSlice {
   minimized: boolean;
   onToggleMinimize: () => void;
   selectedScope: string;
@@ -16,23 +22,17 @@ interface SimulationStudioPanelProps {
   vehicles: Vehicle[];
   activeMapMode: MapMode;
   onChangeMapMode: (mode: MapMode) => void;
-  isRunning: boolean;
-  currentStep: number;
-  totalSteps: number;
-  speed: PlaybackSpeed;
-  onChangeSpeed: (speed: PlaybackSpeed) => void;
-  onStart: () => void;
-  onPause: () => void;
-  onReset: () => void;
   intersectingBlockers: Geofence[];
   autoDeflectedBy: Geofence[];
+  isRouting?: boolean;
+  isRoadRouted?: boolean;
 }
 
 /**
  * Collapsible top-left floating Simulation Studio HUD for configuring per-vehicle
  * start/end routes, stepping 20-tick GPS telemetry, and inspecting active geofences.
  */
-export function SimulationStudioPanel({
+export const SimulationStudioPanel = memo(function SimulationStudioPanel({
   minimized,
   onToggleMinimize,
   selectedScope,
@@ -40,17 +40,13 @@ export function SimulationStudioPanel({
   vehicles,
   activeMapMode,
   onChangeMapMode,
-  isRunning,
-  currentStep,
-  totalSteps,
-  speed,
-  onChangeSpeed,
-  onStart,
-  onPause,
-  onReset,
   intersectingBlockers,
   autoDeflectedBy,
+  isRouting = false,
+  isRoadRouted = false,
+  ...simulator
 }: SimulationStudioPanelProps) {
+  const { isRunning, currentStep, totalSteps, start, pause } = simulator;
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
   const setSimulationRoute = useAppStore((s) => s.setSimulationRoute);
 
@@ -67,7 +63,7 @@ export function SimulationStudioPanel({
           totalSteps={totalSteps}
           vehicleLabel={selectedVehicle ? selectedVehicle.vehicle_number : 'All Vehicles'}
           onExpand={onToggleMinimize}
-          onTogglePlay={isRunning ? onPause : onStart}
+          onTogglePlay={isRunning ? pause : start}
         />
       </div>
     );
@@ -140,6 +136,8 @@ export function SimulationStudioPanel({
             <SimulationRouteControls
               route={activeRoute}
               activeMapMode={activeMapMode}
+              isRouting={isRouting}
+              isRoadRouted={isRoadRouted}
               onChangeMapMode={onChangeMapMode}
               onUpdateCoord={updateCoord}
             />
@@ -161,16 +159,7 @@ export function SimulationStudioPanel({
             </div>
           )}
 
-          <SimulationPlaybackControls
-            isRunning={isRunning}
-            currentStep={currentStep}
-            totalSteps={totalSteps}
-            speed={speed}
-            onChangeSpeed={onChangeSpeed}
-            onStart={onStart}
-            onPause={onPause}
-            onReset={onReset}
-          />
+          <SimulationPlaybackControls {...simulator} />
 
           {selectedVehicle && (selectedVehicle.active_geofences?.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-1 border-t border-surface-stroke pt-2">
@@ -183,4 +172,4 @@ export function SimulationStudioPanel({
       )}
     </aside>
   );
-}
+});

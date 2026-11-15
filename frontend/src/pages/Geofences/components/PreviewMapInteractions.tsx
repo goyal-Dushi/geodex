@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import { useEffect, useMemo } from 'react';
-import { Marker, Polygon, useMap, useMapEvents } from 'react-leaflet';
+import { Marker, Polygon, useMap } from 'react-leaflet';
 import type { GeofenceCategory, LatLonTuple } from '@/common/types/api.types';
 import { GEOFENCE_CATEGORY_META } from '@/common/utils/formatters';
 import { getPolygonBounds } from '@/common/utils/spatialMath';
@@ -21,8 +21,8 @@ const vertexIcon = L.divIcon({
 
 /**
  * Leaflet child controller that renders the active draft or viewed polygon,
- * auto-fits bounds when viewing a persisted zone, and allows clicking to add
- * or dragging handles to adjust polygon vertices when `editable` is true.
+ * auto-fits bounds when viewing a persisted zone, and renders draggable node
+ * handles so operators can reposition polygon vertices on the map.
  */
 export function PreviewMapInteractions({
   editable,
@@ -32,17 +32,6 @@ export function PreviewMapInteractions({
 }: PreviewMapInteractionsProps) {
   const map = useMap();
   const color = GEOFENCE_CATEGORY_META[category].stroke;
-
-  useMapEvents({
-    click(e) {
-      if (!editable) return;
-      const point: LatLonTuple = [
-        Number(e.latlng.lat.toFixed(6)),
-        Number(e.latlng.lng.toFixed(6)),
-      ];
-      onChangeCoordinates([...coordinates, point]);
-    },
-  });
 
   useEffect(() => {
     if (!editable && coordinates.length >= 3) {

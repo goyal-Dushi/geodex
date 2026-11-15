@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useFleetData } from '@/common/hooks/useFleetData';
+import { useGeofencesQuery } from '@/common/hooks/useFleetQueries';
+import { useHTTP } from '@/common/hooks/useHTTP';
 import type { EntityStatus, Geofence, GeofenceCategory, LatLonTuple } from '@/common/types/api.types';
 import { extractApiError } from '@/common/utils/apiClient';
 import { autoClosePolygon, validatePolygonCoordinates } from '@/common/utils/polygonValidation';
@@ -15,9 +16,10 @@ export type CategoryFilter = 'all' | GeofenceCategory;
  * for the Geofences & No-Entry Blockers Manager (`/geofences`).
  */
 export function useGeofencesPage() {
-  useFleetData(true);
-  const geofences = useAppStore((s) => s.geofences);
-  const isLoading = useAppStore((s) => s.isLoadingFleet);
+  const { post, put, delete: del } = useHTTP();
+  const { data: queryGeofences, isLoading } = useGeofencesQuery();
+  const storeGeofences = useAppStore((s) => s.geofences);
+  const geofences = queryGeofences ?? storeGeofences;
   const autoDeflectBlockers = useAppStore((s) => s.autoDeflectBlockers);
   const setAutoDeflectBlocker = useAppStore((s) => s.setAutoDeflectBlocker);
   const addGeofence = useAppStore((s) => s.addGeofence);
@@ -111,6 +113,7 @@ export function useGeofencesPage() {
         status,
       };
       const result = await persistGeofenceMutation(
+        { post, put },
         panelMode === 'edit' ? 'edit' : 'create',
         payload,
         selectedGeofence,
@@ -137,7 +140,7 @@ export function useGeofencesPage() {
     if (!deleteTarget) return;
     setIsSubmitting(true);
     try {
-      const { localOnly } = await persistGeofenceDelete(deleteTarget.id);
+      const { localOnly } = await persistGeofenceDelete({ delete: del }, deleteTarget.id);
       removeGeofenceLocal(deleteTarget.id);
       if (selectedId === deleteTarget.id) startCreate();
       if (localOnly) {

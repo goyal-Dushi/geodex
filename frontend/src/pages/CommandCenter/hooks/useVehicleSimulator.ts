@@ -1,34 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { extractApiError } from '@/common/utils/apiClient';
-import { updateVehicleLocation } from '@/common/utils/apiServices';
-import { generateRouteWaypoints } from '@/pages/CommandCenter/utils/routeInterpolation';
+import { useHTTP } from '@/common/hooks/useHTTP';
+import { dispatchSimulationStep, TOTAL_STEPS } from '@/pages/CommandCenter/utils/simulatorTelemetry';
 import { useAppStore } from '@/store/useAppStore';
 
 export type PlaybackSpeed = 1 | 5 | 10;
 
-const TOTAL_STEPS = 20;
-
 /**
  * Page-scoped simulation loop hook driving 20-step vehicle route playback on the Command Center.
- * On each tick (`1200ms / speed`), dispatches `POST /vehicles/location` for either the selected
- * vehicle or all vehicles with configured routes, updating marker coordinates & active geofences.
+ * Executes sequential, non-racing async HTTP location updates and uses stable store reads
+ * to avoid re-render timer teardowns during telemetry ticks.
  *
  * @example
  * const sim = useVehicleSimulator('all');
- * sim.start(); // Advances steps 0..20 and dispatches GPS telemetry per tick.
+ * sim.start(); // Steps sequentially through waypoints 0..20 awaiting each HTTP post.
  */
 export function useVehicleSimulator(selectedVehicleScope: string) {
-  const vehicles = useAppStore((s) => s.vehicles);
+  const { post } = useHTTP();
+  const vehicleCount = useAppStore((s) => s.vehicles.length);
   const geofences = useAppStore((s) => s.geofences);
   const autoDeflectBlockers = useAppStore((s) => s.autoDeflectBlockers);
   const simulationRoutes = useAppStore((s) => s.simulationRoutes);
-  const updateVehicleTelemetry = useAppStore((s) => s.updateVehicleTelemetry);
 
   const [isRunning, setIsRunning] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
+
+  const isRunningRef = useRef(false);
+  const isDispatchingRef = useRef(false);
   const stepRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
 
   const restrictedZones = useMemo(
     () => geofences.filter((g) => g.category === 'restricted_zone' && g.status === 'active'),
@@ -40,82 +43,108 @@ export function useVehicleSimulator(selectedVehicleScope: string) {
     [restrictedZones, autoDeflectBlockers],
   );
 
-  const targetVehicles = useMemo(() => {
-    const list =
+  const configuredVehicles = useMemo(() => {
+    const all = useAppStore.getState().vehicles;
+    const scoped =
       selectedVehicleScope === 'all'
-        ? vehicles
-        : vehicles.filter((v) => v.id === selectedVehicleScope);
-    return list.filter((v) => {
+        ? all
+        : all.filter((v) => v.id === selectedVehicleScope);
+    return scoped.filter((v) => {
       const route = simulationRoutes[v.id];
       return Boolean(route?.start && route?.end);
     });
-  }, [vehicles, selectedVehicleScope, simulationRoutes]);
+  }, [vehicleCount, selectedVehicleScope, simulationRoutes]);
 
   const dispatchStep = useCallback(
-    async (stepIndex: number) => {
-      for (const vehicle of targetVehicles) {
-        const route = simulationRoutes[vehicle.id];
-        if (!route?.start || !route?.end) continue;
-
-        const { waypoints } = generateRouteWaypoints(
-          route.start,
-          route.end,
-          TOTAL_STEPS,
+    async (stepIndex: number): Promise<boolean> => {
+      if (isDispatchingRef.current) return false;
+      isDispatchingRef.current = true;
+      try {
+        const ok = await dispatchSimulationStep({
+          post,
+          selectedVehicleScope,
+          simulationRoutes,
           activeDeflectors,
           restrictedZones,
-        );
-        const point = waypoints[Math.min(stepIndex, waypoints.length - 1)];
-        if (!point) continue;
-
-        try {
-          const res = await updateVehicleLocation({
-            vehicle_id: vehicle.id,
-            latitude: point[0],
-            longitude: point[1],
-            recorded_at: new Date().toISOString(),
-          });
-          updateVehicleTelemetry(
-            vehicle.id,
-            res.data.latitude,
-            res.data.longitude,
-            res.data.recorded_at,
-            res.data.current_geofences ?? [],
-          );
-        } catch (err) {
-          toast.error(extractApiError(err, `Telemetry failed for ${vehicle.vehicle_number}`));
+          stepIndex,
+          shouldContinue: () => isRunningRef.current,
+        });
+        if (!ok) {
+          isRunningRef.current = false;
           setIsRunning(false);
-          break;
         }
+        return ok;
+      } finally {
+        isDispatchingRef.current = false;
       }
     },
-    [targetVehicles, simulationRoutes, activeDeflectors, restrictedZones, updateVehicleTelemetry],
+    [selectedVehicleScope, simulationRoutes, activeDeflectors, restrictedZones, post],
   );
 
   useEffect(() => {
-    if (!isRunning) return;
-    if (targetVehicles.length === 0) {
-      setIsRunning(false);
+    isRunningRef.current = isRunning;
+    if (!isRunning) {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
       return;
     }
 
-    const intervalMs = Math.max(200, Math.round(1200 / speed));
-    const timer = window.setInterval(() => {
-      const nextStep = stepRef.current + 1;
-      if (nextStep > TOTAL_STEPS) {
-        setIsRunning(false);
-        toast.success('Simulation route completed.');
-        return;
-      }
-      stepRef.current = nextStep;
-      setCurrentStep(nextStep);
-      void dispatchStep(nextStep);
-    }, intervalMs);
+    if (configuredVehicles.length === 0) {
+      setIsRunning(false);
+      isRunningRef.current = false;
+      return;
+    }
 
-    return () => window.clearInterval(timer);
-  }, [isRunning, speed, targetVehicles.length, dispatchStep]);
+    let active = true;
+
+    const scheduleNextTick = () => {
+      if (!active || !isRunningRef.current) return;
+      const intervalMs = Math.max(200, Math.round(1200 / speedRef.current));
+
+      timerRef.current = window.setTimeout(async () => {
+        if (!active || !isRunningRef.current) return;
+
+        const nextStep = stepRef.current + 1;
+        if (nextStep > TOTAL_STEPS) {
+          setIsRunning(false);
+          isRunningRef.current = false;
+          toast.success('Simulation route completed.');
+          return;
+        }
+
+        stepRef.current = nextStep;
+        setCurrentStep(nextStep);
+
+        const ok = await dispatchStep(nextStep);
+        if (ok && active && isRunningRef.current) {
+          scheduleNextTick();
+        }
+      }, intervalMs);
+    };
+
+    const runLoop = async () => {
+      if (stepRef.current === 0) {
+        const ok = await dispatchStep(0);
+        if (!ok || !active || !isRunningRef.current) return;
+      }
+      scheduleNextTick();
+    };
+
+    void runLoop();
+
+    return () => {
+      active = false;
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [isRunning, configuredVehicles.length, dispatchStep]);
 
   const start = useCallback(() => {
-    if (targetVehicles.length === 0) {
+    if (configuredVehicles.length === 0) {
       toast.info('Configure Start and End coordinates before starting simulation.');
       return;
     }
@@ -123,22 +152,32 @@ export function useVehicleSimulator(selectedVehicleScope: string) {
       stepRef.current = 0;
       setCurrentStep(0);
     }
-    if (stepRef.current === 0) {
-      void dispatchStep(0);
-    }
+    isRunningRef.current = true;
     setIsRunning(true);
-  }, [targetVehicles.length, dispatchStep]);
+  }, [configuredVehicles.length]);
 
-  const pause = useCallback(() => setIsRunning(false), []);
+  const pause = useCallback(() => {
+    isRunningRef.current = false;
+    setIsRunning(false);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   const reset = useCallback(() => {
+    isRunningRef.current = false;
     setIsRunning(false);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
     stepRef.current = 0;
     setCurrentStep(0);
-    if (targetVehicles.length > 0) {
+    if (configuredVehicles.length > 0) {
       void dispatchStep(0);
     }
-  }, [targetVehicles.length, dispatchStep]);
+  }, [configuredVehicles.length, dispatchStep]);
 
   return {
     isRunning,
@@ -151,6 +190,6 @@ export function useVehicleSimulator(selectedVehicleScope: string) {
     reset,
     activeDeflectors,
     restrictedZones,
-    configuredCount: targetVehicles.length,
+    configuredCount: configuredVehicles.length,
   };
 }

@@ -4,6 +4,8 @@ import type { LatLonTuple, MapMode, VehicleSimulationRoute } from '@/common/type
 interface SimulationRouteControlsProps {
   route: VehicleSimulationRoute | null | undefined;
   activeMapMode: MapMode;
+  isRouting?: boolean;
+  isRoadRouted?: boolean;
   onChangeMapMode: (mode: MapMode) => void;
   onUpdateCoord: (endpoint: 'start' | 'end', axis: 0 | 1, raw: string) => void;
 }
@@ -14,6 +16,8 @@ interface SimulationRouteControlsProps {
 export function SimulationRouteControls({
   route,
   activeMapMode,
+  isRouting = false,
+  isRoadRouted = false,
   onChangeMapMode,
   onUpdateCoord,
 }: SimulationRouteControlsProps) {
@@ -21,11 +25,19 @@ export function SimulationRouteControls({
     { key: 'start', coords: route?.start ?? null },
     { key: 'end', coords: route?.end ?? null },
   ];
+  const hasEndpoints = Boolean(route?.start && route?.end);
 
   return (
     <div className="space-y-2 rounded-md border border-surface-stroke/80 bg-surface-subtle p-2.5">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-medium text-text-secondary">Route Coordinates</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] font-medium text-text-secondary">Route Coordinates</span>
+          {hasEndpoints && (
+            <span className="rounded bg-bg-primary px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+              {isRouting ? 'Routing...' : isRoadRouted ? 'Road-snapped' : 'Direct'}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => onChangeMapMode(activeMapMode === 'pick_route' ? 'pan' : 'pick_route')}

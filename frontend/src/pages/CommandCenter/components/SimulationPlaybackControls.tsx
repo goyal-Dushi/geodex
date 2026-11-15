@@ -1,16 +1,10 @@
 import { Pause, Play, RotateCcw } from 'lucide-react';
-import type { PlaybackSpeed } from '@/pages/CommandCenter/hooks/useVehicleSimulator';
+import type { PlaybackSpeed, useVehicleSimulator } from '@/pages/CommandCenter/hooks/useVehicleSimulator';
 
-interface SimulationPlaybackControlsProps {
-  isRunning: boolean;
-  currentStep: number;
-  totalSteps: number;
-  speed: PlaybackSpeed;
-  onChangeSpeed: (speed: PlaybackSpeed) => void;
-  onStart: () => void;
-  onPause: () => void;
-  onReset: () => void;
-}
+type SimulationPlaybackControlsProps = Pick<
+  ReturnType<typeof useVehicleSimulator>,
+  'isRunning' | 'currentStep' | 'totalSteps' | 'speed' | 'setSpeed' | 'start' | 'pause' | 'reset'
+>;
 
 const SPEEDS: PlaybackSpeed[] = [1, 5, 10];
 
@@ -22,10 +16,10 @@ export function SimulationPlaybackControls({
   currentStep,
   totalSteps,
   speed,
-  onChangeSpeed,
-  onStart,
-  onPause,
-  onReset,
+  setSpeed,
+  start,
+  pause,
+  reset,
 }: SimulationPlaybackControlsProps) {
   const progressPct = Math.round((currentStep / totalSteps) * 100);
 
@@ -38,7 +32,7 @@ export function SimulationPlaybackControls({
             <button
               key={s}
               type="button"
-              onClick={() => onChangeSpeed(s)}
+              onClick={() => setSpeed(s)}
               className={`rounded px-2 py-0.5 font-mono text-[11px] ${
                 speed === s
                   ? 'bg-primary text-on-primary font-semibold'
@@ -54,7 +48,7 @@ export function SimulationPlaybackControls({
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          onClick={isRunning ? onPause : onStart}
+          onClick={isRunning ? pause : start}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-on-primary hover:bg-primary/90"
         >
           {isRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -62,7 +56,7 @@ export function SimulationPlaybackControls({
         </button>
         <button
           type="button"
-          onClick={onReset}
+          onClick={reset}
           aria-label="Reset route playback"
           className="rounded-md border border-surface-stroke bg-bg-primary p-1.5 text-text-secondary hover:bg-surface-hover hover:text-text-primary"
         >
