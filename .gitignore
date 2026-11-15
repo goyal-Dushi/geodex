@@ -1,5 +1,7 @@
 # Environment files
 .env
+.env.prod
+.env.*.prod
 .env.local
 .env.*.local
 
