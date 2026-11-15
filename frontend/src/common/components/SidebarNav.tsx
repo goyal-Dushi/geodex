@@ -137,7 +137,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           <div className="flex items-center justify-between border-t border-surface-stroke pt-2">
             <button
               type="button"
-              onClick={() => void logout()}
+              onClick={() => setConfirmSignOutOpen(true)}
               className="inline-flex items-center gap-1.5 text-xs text-text-secondary transition-colors hover:text-text-primary"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -146,6 +146,19 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmSignOutOpen}
+        title="Sign out of GEODEX?"
+        description="You will be disconnected from the live telemetry stream and returned to the sign-in screen."
+        confirmLabel="Sign Out"
+        cancelLabel="Stay Signed In"
+        isSubmitting={isSigningOut}
+        onConfirm={() => void handleConfirmSignOut()}
+        onCancel={() => {
+          if (!isSigningOut) setConfirmSignOutOpen(false);
+        }}
+      />
     </aside>
   );
 }
