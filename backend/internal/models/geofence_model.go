@@ -3,11 +3,13 @@ package models
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -20,6 +22,12 @@ var ValidGeofenceCategories = map[string]bool{
 	"customer_area":   true,
 }
 
+// ValidEntityStatuses defines the permitted lifecycle states for geofences and alerts.
+var ValidEntityStatuses = map[string]bool{
+	"active":   true,
+	"inactive": true,
+}
+
 // CreateGeofenceRequest is the POST /geofences body.
 // `[][]float64` ≈ TypeScript `number[][]` — here `[[lat, lon], ...]`.
 type CreateGeofenceRequest struct {
@@ -29,9 +37,20 @@ type CreateGeofenceRequest struct {
 	Category    string      `json:"category"`
 }
 
+// UpdateGeofenceRequest is the PUT /geofences/{id} body.
+// In TypeScript: interface UpdateGeofenceRequest { name: string; description?: string; category: GeofenceCategory; coordinates: LatLonTuple[]; status?: EntityStatus; }
+type UpdateGeofenceRequest struct {
+	Name        string      `json:"name"`
+	Description string      `json:"description"`
+	Category    string      `json:"category"`
+	Coordinates [][]float64 `json:"coordinates"`
+	Status      string      `json:"status"`
+}
+
 // Geofence is the API representation of a stored geofence.
 type Geofence struct {
 	ID          string      `json:"id"`
+	UserID      string      `json:"user_id,omitempty"`
 	Name        string      `json:"name"`
 	Description string      `json:"description"`
 	Category    string      `json:"category"`
@@ -40,20 +59,10 @@ type Geofence struct {
 	CreatedAt   string      `json:"created_at"`
 }
 
-// ValidateCreateGeofence checks the request and returns a *ValidationError
-// describing the first problem found, or nil when valid.
-//
-// Note the value receiver (`req CreateGeofenceRequest`, no `*`): the function
-// gets its own COPY of the struct, so it cannot accidentally mutate the caller's data.
-func ValidateCreateGeofence(req CreateGeofenceRequest) error {
-	if strings.TrimSpace(req.Name) == "" {
-		return newValidationError("name is required")
-	}
-	if !ValidGeofenceCategories[req.Category] {
-		return newValidationError("category must be one of: delivery_zone, restricted_zone, toll_zone, customer_area")
-	}
-
-	coords := req.Coordinates
+// validatePolygonCoordinates performs validation on coordinate array vertices.
+// Node.js comparison: A validator helper like joi/zod refine() checking array length, coordinate boundaries,
+// and ensuring the polygon ring closes on itself.
+func validatePolygonCoordinates(coords [][]float64) error {
 	if len(coords) < 4 {
 		return newValidationError("coordinates must contain at least 4 points (3 unique vertices + closing point)")
 	}
@@ -73,11 +82,11 @@ func ValidateCreateGeofence(req CreateGeofenceRequest) error {
 
 	last := len(coords) - 1
 	if coords[0][0] != coords[last][0] || coords[0][1] != coords[last][1] {
-		return newValidationError("polygon must be closed: first and last coordinates must be identical")
+		// UNCLOSED_POLYGON code specifically checked by the frontend API contract
+		return newCodedValidationError("UNCLOSED_POLYGON", "polygon must be closed: first and last coordinates must be identical")
 	}
 
-	// Count distinct vertices (excluding the closing point). A struct with
-	// comparable fields can be a map key; `[2]float64` (fixed-size array) works too.
+	// Count distinct vertices (excluding the closing point).
 	distinct := make(map[[2]float64]struct{})
 	for _, pt := range coords[:last] {
 		distinct[[2]float64{pt[0], pt[1]}] = struct{}{}
@@ -86,6 +95,40 @@ func ValidateCreateGeofence(req CreateGeofenceRequest) error {
 		return newValidationError("polygon must have at least 3 distinct vertices")
 	}
 	return nil
+}
+
+// ValidateCreateGeofence checks the request and returns a *ValidationError
+// describing the first problem found, or nil when valid.
+func ValidateCreateGeofence(req CreateGeofenceRequest) error {
+	if strings.TrimSpace(req.Name) == "" {
+		return newValidationError("name is required")
+	}
+	if !ValidGeofenceCategories[req.Category] {
+		return newValidationError("category must be one of: delivery_zone, restricted_zone, toll_zone, customer_area")
+	}
+	return validatePolygonCoordinates(req.Coordinates)
+}
+
+// ValidateUpdateGeofence checks the PUT /geofences/{id} request fields.
+func ValidateUpdateGeofence(req *UpdateGeofenceRequest) error {
+	req.Name = strings.TrimSpace(req.Name)
+	req.Description = strings.TrimSpace(req.Description)
+	req.Category = strings.TrimSpace(req.Category)
+	req.Status = strings.TrimSpace(req.Status)
+
+	if req.Name == "" {
+		return newValidationError("name is required")
+	}
+	if !ValidGeofenceCategories[req.Category] {
+		return newValidationError("category must be one of: delivery_zone, restricted_zone, toll_zone, customer_area")
+	}
+	if req.Status == "" {
+		req.Status = "active"
+	}
+	if !ValidEntityStatuses[req.Status] {
+		return newValidationError("status must be one of: active, inactive")
+	}
+	return validatePolygonCoordinates(req.Coordinates)
 }
 
 // buildPolygonWKT converts API `[latitude, longitude]` pairs into PostGIS
@@ -201,4 +244,131 @@ func GetGeofences(ctx context.Context, pool *pgxpool.Pool, userID, categoryFilte
 		geofences = append(geofences, g)
 	}
 	return geofences, rows.Err()
+}
+
+// UpdateGeofence updates an existing geofence polygon and metadata in Neon DB.
+// PostGIS coordinates are recomputed into a WGS84 spheroid polygon (longitude-first).
+//
+// Node.js comparison:
+//
+//	const res = await pool.query(
+//	  `UPDATE geofences SET name = $1, ... WHERE id = $7 AND user_id = $8 RETURNING *`,
+//	  [name, desc, category, JSON.stringify(coords), wkt, status, id, userId]
+//	);
+//	if (res.rows.length === 0) throw new NotFoundError();
+func UpdateGeofence(ctx context.Context, pool *pgxpool.Pool, userID string, geofenceID string, req UpdateGeofenceRequest) (*Geofence, error) {
+	if err := ValidateUpdateGeofence(&req); err != nil {
+		return nil, err
+	}
+
+	wkt := buildPolygonWKT(req.Coordinates)
+
+	// Validate polygon geometry using PostGIS ST_IsValid to prevent self-intersecting polygons
+	var valid bool
+	var reason string
+	if err := pool.QueryRow(ctx,
+		`SELECT ST_IsValid(g), ST_IsValidReason(g) FROM (SELECT ST_GeomFromText($1, 4326) AS g) s`,
+		wkt,
+	).Scan(&valid, &reason); err != nil {
+		return nil, newValidationError("invalid polygon geometry: %v", err)
+	}
+	if !valid {
+		return nil, newValidationError("invalid polygon geometry: %s", reason)
+	}
+
+	coordsJSON, err := json.Marshal(req.Coordinates)
+	if err != nil {
+		return nil, fmt.Errorf("marshal coordinates: %w", err)
+	}
+
+	g := &Geofence{}
+	var createdAt time.Time
+
+	err = pool.QueryRow(ctx, `
+		UPDATE geofences
+		SET name = $1, description = $2, category = $3, coordinates = $4::jsonb, boundary = ST_GeogFromText($5), status = $6
+		WHERE id = $7 AND user_id = $8
+		RETURNING id, user_id, name, description, category, coordinates, status, created_at`,
+		req.Name, req.Description, req.Category, string(coordsJSON), wkt, req.Status, geofenceID, userID,
+	).Scan(&g.ID, &g.UserID, &g.Name, &g.Description, &g.Category, &g.Coordinates, &g.Status, &createdAt)
+
+	if err != nil {
+		// errors.Is is Go's way of checking error identity, similar to `err instanceof NotFoundError` in TS.
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, fmt.Errorf("%w: geofence %q", ErrNotFound, geofenceID)
+		}
+		return nil, fmt.Errorf("update geofence: %w", err)
+	}
+
+	g.CreatedAt = formatTime(createdAt)
+	return g, nil
+}
+
+// DeleteGeofence atomically removes a geofence and its associated active tracks, alert rules,
+// and violation history.
+//
+// Node.js comparison:
+//
+//	const client = await pool.connect();
+//	try {
+//	  await client.query('BEGIN');
+//	  await client.query('DELETE FROM vehicle_active_geofences WHERE geofence_id = $1', [id]);
+//	  ...
+//	  await client.query('COMMIT');
+//	} catch (e) {
+//	  await client.query('ROLLBACK');
+//	  throw e;
+//	} finally { client.release(); }
+//
+// In Go, `defer tx.Rollback(ctx)` handles the catch/finally rollback automatically.
+func DeleteGeofence(ctx context.Context, pool *pgxpool.Pool, userID string, geofenceID string) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin delete geofence tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	// Clean up child dependencies to satisfy foreign key constraints before deleting parent
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM vehicle_active_geofences
+		WHERE geofence_id = $1 AND EXISTS (SELECT 1 FROM geofences WHERE id = $1 AND user_id = $2)`,
+		geofenceID, userID,
+	); err != nil {
+		return fmt.Errorf("delete vehicle_active_geofences: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM alert_rules
+		WHERE geofence_id = $1 AND user_id = $2`,
+		geofenceID, userID,
+	); err != nil {
+		return fmt.Errorf("delete alert_rules: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		DELETE FROM violations
+		WHERE geofence_id = $1 AND user_id = $2`,
+		geofenceID, userID,
+	); err != nil {
+		return fmt.Errorf("delete violations: %w", err)
+	}
+
+	cmdTag, err := tx.Exec(ctx, `
+		DELETE FROM geofences
+		WHERE id = $1 AND user_id = $2`,
+		geofenceID, userID,
+	)
+	if err != nil {
+		return fmt.Errorf("delete geofence: %w", err)
+	}
+
+	// cmdTag.RowsAffected() == 0 means no record matched the id + user_id filter (404 Not Found)
+	if cmdTag.RowsAffected() == 0 {
+		return fmt.Errorf("%w: geofence %q", ErrNotFound, geofenceID)
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit delete geofence tx: %w", err)
+	}
+	return nil
 }

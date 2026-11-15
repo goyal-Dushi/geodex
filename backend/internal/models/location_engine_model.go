@@ -15,10 +15,11 @@ import (
 // Latitude/Longitude are pointers so we can tell "missing" (nil) apart from a
 // legitimate 0.0 (the equator / prime meridian).
 type LocationUpdateRequest struct {
-	VehicleID string   `json:"vehicle_id"`
-	Latitude  *float64 `json:"latitude"`
-	Longitude *float64 `json:"longitude"`
-	Timestamp string   `json:"timestamp"`
+	VehicleID  string   `json:"vehicle_id"`
+	Latitude   *float64 `json:"latitude"`
+	Longitude  *float64 `json:"longitude"`
+	Timestamp  string   `json:"timestamp"`
+	RecordedAt string   `json:"recorded_at"` // Client alternative tag for timestamp
 }
 
 // GeofenceTransition is one entry/exit event detected for this update.
@@ -121,10 +122,15 @@ func ProcessVehicleLocationUpdate(ctx context.Context, pool *pgxpool.Pool, userI
 	}
 	lat, lon := *req.Latitude, *req.Longitude
 
-	// 2. Parse the client timestamp (defaults to "now").
+	// 2. Parse the client timestamp (accepts "timestamp" or "recorded_at", defaults to "now").
+	rawTimestamp := strings.TrimSpace(req.Timestamp)
+	if rawTimestamp == "" {
+		rawTimestamp = strings.TrimSpace(req.RecordedAt)
+	}
+
 	recordedAt := time.Now().UTC()
-	if strings.TrimSpace(req.Timestamp) != "" {
-		t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(req.Timestamp)) // RFC3339Nano also accepts RFC3339 without fractions
+	if rawTimestamp != "" {
+		t, err := time.Parse(time.RFC3339Nano, rawTimestamp) // RFC3339Nano also accepts RFC3339 without fractions
 		if err != nil {
 			return nil, nil, newValidationError("timestamp must be RFC3339, e.g. 2025-09-25T10:30:00Z")
 		}
@@ -141,13 +147,14 @@ func ProcessVehicleLocationUpdate(ctx context.Context, pool *pgxpool.Pool, userI
 	// the vehicle row until commit, so two concurrent updates for the SAME
 	// vehicle are processed one after another and can't both "enter" a zone.
 	var vehicleNumber, driverName, ownerID string
+	var lastUpdatedAt *time.Time
 	err = tx.QueryRow(ctx, `
-		SELECT vehicle_number, driver_name, user_id
+		SELECT vehicle_number, driver_name, user_id, last_updated_at
 		FROM vehicles
 		WHERE id = $1 AND user_id = $2
 		FOR UPDATE`,
 		req.VehicleID, userID,
-	).Scan(&vehicleNumber, &driverName, &ownerID)
+	).Scan(&vehicleNumber, &driverName, &ownerID, &lastUpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, fmt.Errorf("%w: vehicle %q", ErrNotFound, req.VehicleID)
@@ -155,7 +162,56 @@ func ProcessVehicleLocationUpdate(ctx context.Context, pool *pgxpool.Pool, userI
 		return nil, nil, fmt.Errorf("lookup vehicle: %w", err)
 	}
 
-	// 3. Update the denormalised "last known position" and append telemetry.
+	// Always append the telemetry breadcrumb to vehicle_locations history for audit trails.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO vehicle_locations (user_id, vehicle_id, latitude, longitude, point, recorded_at)
+		VALUES ($1, $2, $3::float8, $4::float8, ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326)::geography, $5)`,
+		ownerID, req.VehicleID, lat, lon, recordedAt,
+	); err != nil {
+		return nil, nil, fmt.Errorf("insert vehicle location: %w", err)
+	}
+
+	// Monotonicity guard: If this telemetry packet has a timestamp older than or
+	// identical to the vehicle's last recorded position (e.g. from network races,
+	// async dispatch jitter, or out-of-order simulation packets), we MUST NOT let a stale
+	// historical point clobber the vehicle's live position or cause false entry/exit flapping.
+	if lastUpdatedAt != nil && !recordedAt.After(*lastUpdatedAt) {
+		// Retrieve current active geofences without diffing or modifying active state.
+		activeMap, err := queryGeofenceSet(ctx, tx, `
+			SELECT g.id, g.name, g.category
+			FROM vehicle_active_geofences vag
+			JOIN geofences g ON g.id = vag.geofence_id
+			WHERE vag.vehicle_id = $1`,
+			req.VehicleID,
+		)
+		if err != nil {
+			return nil, nil, fmt.Errorf("query active geofences for stale telemetry: %w", err)
+		}
+
+		if err := tx.Commit(ctx); err != nil {
+			return nil, nil, fmt.Errorf("commit stale location update: %w", err)
+		}
+
+		current := make([]CurrentGeofence, 0, len(activeMap))
+		for _, geo := range activeMap {
+			current = append(current, CurrentGeofence{
+				GeofenceID:   geo.ID,
+				GeofenceName: geo.Name,
+				Category:     geo.Category,
+				Status:       "inside",
+			})
+		}
+
+		return &LocationUpdateResponse{
+			VehicleID:        req.VehicleID,
+			LocationUpdated:  true,
+			Timestamp:        formatTime(recordedAt),
+			CurrentGeofences: current,
+			Events:           []GeofenceTransition{},
+		}, nil, nil
+	}
+
+	// 3. Update the denormalised "last known position" with the new latest telemetry.
 	// ST_MakePoint(X, Y) = ST_MakePoint(longitude, latitude) — PostGIS is lon-first!
 	if _, err := tx.Exec(ctx, `
 		UPDATE vehicles
@@ -167,14 +223,6 @@ func ProcessVehicleLocationUpdate(ctx context.Context, pool *pgxpool.Pool, userI
 		lat, lon, recordedAt, req.VehicleID,
 	); err != nil {
 		return nil, nil, fmt.Errorf("update vehicle position: %w", err)
-	}
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO vehicle_locations (user_id, vehicle_id, latitude, longitude, point, recorded_at)
-		VALUES ($1, $2, $3::float8, $4::float8, ST_SetSRID(ST_MakePoint($4::float8, $3::float8), 4326)::geography, $5)`,
-		ownerID, req.VehicleID, lat, lon, recordedAt,
-	); err != nil {
-		return nil, nil, fmt.Errorf("insert vehicle location: %w", err)
 	}
 
 	// 4. Previous snapshot: which geofences was the vehicle inside before?

@@ -22,9 +22,11 @@ var (
 )
 
 // ValidationError carries a user-facing message for 400 Bad Request responses.
+// It can optionally hold an error code (e.g. "UNCLOSED_POLYGON", "VALIDATION_ERROR").
 // Controllers detect it with `errors.As(err, &vErr)` (≈ `instanceof` + cast).
 type ValidationError struct {
 	Message string
+	Code    string
 }
 
 // Error makes *ValidationError satisfy Go's built-in `error` interface.
@@ -35,6 +37,14 @@ func (e *ValidationError) Error() string { return e.Message }
 // newValidationError is a small constructor (Go has no `new Class()` constructors).
 func newValidationError(format string, args ...any) error {
 	return &ValidationError{Message: fmt.Sprintf(format, args...)}
+}
+
+// newCodedValidationError attaches a specific error code (like "UNCLOSED_POLYGON") to the validation error.
+func newCodedValidationError(code string, format string, args ...any) error {
+	return &ValidationError{
+		Message: fmt.Sprintf(format, args...),
+		Code:    code,
+	}
 }
 
 // isUniqueViolation reports whether err is a Postgres unique-constraint error (SQLSTATE 23505).
